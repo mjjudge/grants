@@ -22,6 +22,10 @@ class SettingsService {
     public const MAIL_FROM_ADDRESS       = 'mail_from_address';
     public const NOTIFICATIONS_PAUSED    = 'notifications_paused';
     public const REPORTING_YEAR_START    = 'reporting_year_start_month';
+    /** Time of day (site time, HH:MM) every round closes on its closing date; rounds open at 00:00. */
+    public const ROUND_CLOSING_TIME      = 'round_closing_time';
+    /** 'testing' (default: test data may be deleted) or 'live' (one-way — see TestDataService). */
+    public const SITE_MODE               = 'site_mode';
 
     /** Retention periods in months, per category (G11). Suggested defaults — each club confirms its own. */
     public const RETENTION = [
@@ -50,6 +54,8 @@ class SettingsService {
         self::NOTIFICATIONS_PAUSED    => '0',
         // 1 = calendar year; 7 = Rotary year (July–June); 4 = April–March…
         self::REPORTING_YEAR_START    => '1',
+        self::ROUND_CLOSING_TIME      => '17:00',
+        self::SITE_MODE               => 'testing',
         'retention_unsuccessful_months' => '24',
         'retention_award_months'        => '84',
         'retention_contact_months'      => '36',
@@ -75,6 +81,41 @@ class SettingsService {
 
     public function reporting_year_start_month(): int {
         return max( 1, min( 12, (int) $this->get( self::REPORTING_YEAR_START ) ) );
+    }
+
+    public function is_live(): bool {
+        return $this->get( self::SITE_MODE ) === 'live';
+    }
+
+    /**
+     * Mark the site live: test data can no longer be deleted. One-way — not
+     * reversible from any screen. Administrator only.
+     */
+    public function mark_live(): true|\WP_Error {
+        if ( ! current_user_can( 'manage_options' ) ) {
+            return new \WP_Error( 'forbidden', __( 'Only a site administrator can mark the site as live.', 'rotary-grants' ) );
+        }
+        if ( $this->is_live() ) {
+            return true;
+        }
+        global $wpdb;
+        $ok = $wpdb->replace(
+            $wpdb->prefix . 'grants_settings',
+            [ 'setting_key' => self::SITE_MODE, 'setting_value' => 'live', 'updated_at' => current_time( 'mysql', true ), 'updated_by_user_id' => get_current_user_id() ],
+            [ '%s', '%s', '%s', '%d' ]
+        );
+        self::$cache = null;
+        if ( $ok === false ) {
+            return new \WP_Error( 'db_error', __( 'Settings could not be saved. Please try again.', 'rotary-grants' ) );
+        }
+        \Rotary\Grants\Audit\AuditLogger::record( 'site_marked_live', 'settings', null, [] );
+        return true;
+    }
+
+    /** "HH:MM" — the time rounds close on their closing date (default 17:00). */
+    public function round_closing_time(): string {
+        $t = $this->get( self::ROUND_CLOSING_TIME );
+        return preg_match( '/^(?:[01]\d|2[0-3]):[0-5]\d$/', $t ) ? $t : '17:00';
     }
 
     public function retention_months( string $key ): int {
@@ -206,6 +247,13 @@ class SettingsService {
             $month = '1';
         }
         $clean[ self::REPORTING_YEAR_START ] = $month;
+
+        $closing = trim( (string) ( $input[ self::ROUND_CLOSING_TIME ] ?? '17:00' ) );
+        if ( ! preg_match( '/^(?:[01]\d|2[0-3]):[0-5]\d$/', $closing ) ) {
+            $errors->add( self::ROUND_CLOSING_TIME, __( 'Enter a time such as 17:00.', 'rotary-grants' ) );
+            $closing = '17:00';
+        }
+        $clean[ self::ROUND_CLOSING_TIME ] = $closing;
 
         foreach ( self::RETENTION as $key => $default ) {
             $raw = trim( (string) ( $input[ $key ] ?? $default ) );

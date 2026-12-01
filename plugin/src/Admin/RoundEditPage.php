@@ -78,8 +78,8 @@ class RoundEditPage {
             'fund_name'               => $round->fund_name,
             'campaign_year'           => (string) $round->campaign_year,
             'accounting_period_label' => $round->accounting_period_label,
-            'opens_at'                => SiteTime::utc_to_local_input( $round->opens_at ),
-            'closes_at'               => SiteTime::utc_to_local_input( $round->closes_at ),
+            'opens_at'                => substr( SiteTime::utc_to_local_input( $round->opens_at ), 0, 10 ),
+            'closes_at'               => substr( SiteTime::utc_to_local_input( $round->closes_at ), 0, 10 ),
             'budget'                  => Money::to_input( $round->budget_pence ),
             'cap'                     => Money::to_input( $round->cap_pence ),
         ];
@@ -168,6 +168,8 @@ class RoundEditPage {
         $transitions   = $round ? RoundStatus::targets( $round->status ) : [];
         $read_only     = $round && $round->status === RoundStatus::ARCHIVED;
         $timezone      = wp_timezone_string();
+        $closing_time  = ( new \Rotary\Grants\Services\SettingsService() )->round_closing_time();
+        $settings_url  = current_user_can( 'grants_manage_settings' ) ? add_query_arg( 'page', 'grants-settings', admin_url( 'admin.php' ) ) : '';
         // A "+00:00"-style offset (rather than a city such as Europe/London)
         // never observes summer time, so deadlines would drift by an hour.
         $fixed_offset  = (bool) preg_match( '/^[+-]\d{2}:\d{2}$/', $timezone );

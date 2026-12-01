@@ -59,6 +59,46 @@ class ReviewService {
         };
     }
 
+    /**
+     * One-line roll-up of the current reviews' recommendations, shown beside
+     * the decision form, e.g. "3 reviews: 1 fund in full, 1 fund in part
+     * (£500.00), 1 decline." Advisory only — a decision is never derived
+     * from it. Pure function: no database access.
+     *
+     * @param object[] $reviews Current reviews (->recommendation, ->recommended_pence).
+     */
+    public static function summary( array $reviews ): string {
+        if ( ! $reviews ) {
+            return __( 'No reviews yet.', 'rotary-grants' );
+        }
+        $counts = [];
+        $parts  = [];
+        foreach ( $reviews as $r ) {
+            $rec            = (string) $r->recommendation;
+            $counts[ $rec ] = ( $counts[ $rec ] ?? 0 ) + 1;
+            if ( $rec === 'fund_partial' && $r->recommended_pence !== null ) {
+                $parts[] = \Rotary\Grants\Support\Money::format_gbp( (int) $r->recommended_pence );
+            }
+        }
+        $bits = [];
+        foreach ( self::RECOMMENDATIONS as $rec ) {
+            if ( empty( $counts[ $rec ] ) ) {
+                continue;
+            }
+            $bit = $counts[ $rec ] . ' ' . mb_strtolower( self::recommendation_label( $rec ) );
+            if ( $rec === 'fund_partial' && $parts ) {
+                $bit .= ' (' . implode( ', ', $parts ) . ')';
+            }
+            $bits[] = $bit;
+        }
+        return sprintf(
+            /* translators: 1: number of reviews, 2: breakdown such as "1 fund in full, 1 decline" */
+            _n( '%1$d review: %2$s.', '%1$d reviews: %2$s.', count( $reviews ), 'rotary-grants' ),
+            count( $reviews ),
+            implode( ', ', $bits )
+        );
+    }
+
     public static function can_review(): bool {
         return current_user_can( 'grants_review' ) || current_user_can( 'grants_decide' );
     }

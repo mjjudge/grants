@@ -10,7 +10,7 @@
  *   $labels         array<string,string>  Field name => label (ApplicationForm::labels()).
  *   $help_email     string                Help/contact email from Settings.
  *   $privacy_url    string                Privacy notice URL from Settings.
- *   $cap_display    string                Formatted maximum award, or '' if none.
+ *   $cap_display    string                Formatted maximum award (whole pounds without pence, e.g. "£1,000"), or '' if none.
  *   $closes_display string                Closing date/time in site time.
  *   $action_url     string                URL to POST to (this page).
  *   $hidden         array<string,string>  Hidden token fields (round id, submission key, form token).
@@ -131,11 +131,13 @@ $wording = static fn( ?string $html ): string => wpautop( wp_kses_post( (string)
         <dd><?php echo esc_html( $round->label ); ?></dd>
         <dt><?php esc_html_e( 'Closing date', 'rotary-grants' ); ?></dt>
         <dd><?php echo esc_html( $closes_display ); ?></dd>
-        <?php if ( $help_email !== '' ) : ?>
-            <dt><?php esc_html_e( 'Questions', 'rotary-grants' ); ?></dt>
-            <dd><a href="<?php echo esc_url( 'mailto:' . $help_email ); ?>"><?php echo esc_html( $help_email ); ?></a></dd>
-        <?php endif; ?>
     </dl>
+    <?php if ( $help_email !== '' ) : ?>
+        <p class="grants-apply__help">
+            <?php esc_html_e( 'If you have any questions, please contact', 'rotary-grants' ); ?>
+            <a href="<?php echo esc_url( 'mailto:' . $help_email ); ?>"><?php echo esc_html( $help_email ); ?></a>.
+        </p>
+    <?php endif; ?>
 
     <?php if ( trim( (string) $round->intro_text ) !== '' ) : ?>
         <div class="grants-apply__intro"><?php echo $wording( $round->intro_text ); // phpcs:ignore WordPress.Security.EscapeOutput -- wp_kses_post ?></div>
@@ -213,9 +215,9 @@ $wording = static fn( ?string $html ): string => wpautop( wp_kses_post( (string)
                 'text',
                 true,
                 $cap_display !== ''
-                    /* translators: %s: maximum award */
-                    ? sprintf( __( 'In pounds, for example 750 or 1,250.50. The most this round can award is %s.', 'rotary-grants' ), $cap_display )
-                    : __( 'In pounds, for example 750 or 1,250.50.', 'rotary-grants' )
+                    /* translators: %s: maximum award, e.g. £1,000 */
+                    ? sprintf( __( 'In pounds — enter a number only. The most we can award is %s.', 'rotary-grants' ), $cap_display )
+                    : __( 'In pounds — enter a number only.', 'rotary-grants' )
             );
             $input( 'proposed_use', 'textarea' );
             $input( 'expected_difference', 'textarea' );
@@ -231,6 +233,8 @@ $wording = static fn( ?string $html ): string => wpautop( wp_kses_post( (string)
             <?php
             $radios( 'has_organisation_bank_account', $yes_no, __( 'Do not enter any bank details here. If funding is agreed, our treasurer will confirm them with you separately.', 'rotary-grants' ) );
             $radios( 'has_governing_document', $yes_no );
+            $input( 'governing_document_url', 'url', false, __( 'Optional. If your constitution or other governing document is online, paste the link here (starting with https://). The committee may ask you for a copy.', 'rotary-grants' ) );
+            $input( 'charter_url', 'url', false, __( 'Optional. If your organisation has a charter or mission statement online, paste the link here.', 'rotary-grants' ) );
             $radios( 'locally_led_and_run', $yes_no );
             $input( 'locally_led_explanation', 'textarea', false, __( 'Only needed if you answered "No".', 'rotary-grants' ) );
             $radios( 'has_committee_or_support_group', $yes_no );

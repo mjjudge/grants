@@ -17,7 +17,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class ApplicationForm {
 
-    public const FORM_VERSION = '1';
+    public const FORM_VERSION = '2'; // 2: governing_document_url, charter_url (0.13.0)
 
     public const YES      = 'yes';
     public const NO       = 'no';
@@ -46,6 +46,8 @@ final class ApplicationForm {
         'other_social_url_1' => 500,
         'other_social_url_2' => 500,
         'other_social_url_3' => 500,
+        'governing_document_url' => 500,
+        'charter_url'            => 500,
     ];
 
     /** Multi-line text: field => [max length, required]. Conditional ones are required by rule below. */
@@ -193,6 +195,8 @@ final class ApplicationForm {
             'local_benefit'                  => __( 'Who in the local community will benefit?', 'rotary-grants' ),
             'has_organisation_bank_account'  => __( 'Does your organisation have a bank account in its own name?', 'rotary-grants' ),
             'has_governing_document'         => __( 'Does your organisation have a governing document (such as a constitution) setting out its objectives?', 'rotary-grants' ),
+            'governing_document_url'         => __( 'Link to your governing document / constitution', 'rotary-grants' ),
+            'charter_url'                    => __( 'Link to your charter', 'rotary-grants' ),
             'locally_led_and_run'            => __( 'Is your organisation led and run locally?', 'rotary-grants' ),
             'locally_led_explanation'        => __( 'Please explain how your organisation is led and run', 'rotary-grants' ),
             'has_committee_or_support_group' => __( 'Does your organisation have a committee or support group?', 'rotary-grants' ),
@@ -334,9 +338,9 @@ final class ApplicationForm {
             $errors->add( self::MONEY, __( 'Enter an amount greater than £0.', 'rotary-grants' ) );
         } elseif ( $round->cap_pence !== null && $pence > $round->cap_pence ) {
             $errors->add( self::MONEY, sprintf(
-                /* translators: %s: maximum award, e.g. £1,000.00 */
-                __( 'The most this round can award is %s.', 'rotary-grants' ),
-                Money::format_gbp( $round->cap_pence )
+                /* translators: %s: maximum award, e.g. £1,000 */
+                __( 'The most we can award is %s.', 'rotary-grants' ),
+                Money::format_gbp_short( $round->cap_pence )
             ) );
         } else {
             $clean['requested_pence'] = $pence;

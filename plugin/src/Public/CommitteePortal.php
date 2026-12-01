@@ -262,7 +262,10 @@ class CommitteePortal {
                 $history[] = [ 'app' => $h, 'award' => $aw, 'paid' => $aw ? ( new PaymentService() )->net_paid( $aw->id ) : 0 ];
             }
         }
-        $error = CommitteeActions::take_error();
+        $error        = CommitteeActions::take_error();
+        $orgs         = new \Rotary\Grants\Services\OrganisationService();
+        $organisation = $app->organisation_id ? $orgs->find( $app->organisation_id ) : null;
+        $can_link     = current_user_can( \Rotary\Grants\Services\OrganisationService::CAPABILITY );
 
         return $this->template( 'application', $c + [
             'app'              => $app,
@@ -286,6 +289,9 @@ class CommitteePortal {
             'budget'           => $round ? ( new BudgetService() )->summary( $round ) : null,
             'decision_state'   => CommitteeActions::take_decision_state( $app->id ),
             'error'            => is_string( $error ) ? $error : '',
+            'organisation'     => $organisation,
+            'can_link'         => $can_link,
+            'link_candidates'  => $can_link && ! $organisation && ApplicationStatus::is_open( $app->status ) ? $orgs->candidates_for_application( $app ) : [],
         ] );
     }
 

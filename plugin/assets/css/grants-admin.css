@@ -240,3 +240,7 @@
     margin-left: 20px;
     color: #996800;
 }
+
+/* 0.13.0 — Settings → Testing and go-live; round "still needed" checklist. */
+.grants-admin .grants-danger-box { border: 1px solid #d63638; background: #fcf0f1; padding: 0 1rem .5rem; margin: 1rem 0 1.5rem; max-width: 50rem; }
+.grants-admin .grants-open-checklist ul { list-style: disc; margin-left: 1.5rem; }

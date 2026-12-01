@@ -114,12 +114,12 @@ class RoundService {
         $blockers = [];
 
         if ( empty( $r->opens_at ) ) {
-            $blockers[] = __( 'Set the opening date and time.', 'rotary-grants' );
+            $blockers[] = __( 'Set the opening date.', 'rotary-grants' );
         }
         if ( empty( $r->closes_at ) ) {
-            $blockers[] = __( 'Set the closing date and time.', 'rotary-grants' );
+            $blockers[] = __( 'Set the closing date.', 'rotary-grants' );
         } elseif ( $for_opening && $r->closes_at <= SiteTime::now_utc() ) {
-            $blockers[] = __( 'The closing date and time has already passed — move it later before opening.', 'rotary-grants' );
+            $blockers[] = __( 'The closing date has already passed — move it later before opening.', 'rotary-grants' );
         }
         if ( $r->budget_pence === null || (int) $r->budget_pence <= 0 ) {
             $blockers[] = __( 'Set the round budget.', 'rotary-grants' );
@@ -422,6 +422,11 @@ class RoundService {
             if ( $raw === '' ) {
                 continue;
             }
+            // Date only (the round screen's date pickers): rounds open at 00:00 and
+            // close at the Settings closing time on that date, site time.
+            if ( preg_match( '/^\d{4}-\d{2}-\d{2}$/', $raw ) ) {
+                $raw .= 'T' . ( $field === 'opens_at' ? '00:00' : ( new SettingsService() )->round_closing_time() );
+            }
             $utc = SiteTime::local_input_to_utc( $raw );
             if ( is_wp_error( $utc ) ) {
                 $errors->add( $field, $utc->get_error_message() );
@@ -430,7 +435,7 @@ class RoundService {
             }
         }
         if ( $clean['opens_at'] && $clean['closes_at'] && $clean['closes_at'] <= $clean['opens_at'] ) {
-            $errors->add( 'closes_at', __( 'The closing time must be after the opening time.', 'rotary-grants' ) );
+            $errors->add( 'closes_at', __( 'The closing date must be after the opening date.', 'rotary-grants' ) );
         }
 
         foreach ( [ 'budget' => 'budget_pence', 'cap' => 'cap_pence' ] as $field => $col ) {

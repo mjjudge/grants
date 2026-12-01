@@ -2,7 +2,7 @@
 
 **Owner:** Rotary in the Vale  
 **Repository:** https://github.com/mjjudge/grants (public)  
-**Version:** 0.12.1 (dashboard fix after G11a — see "Current status" below)  
+**Version:** 0.13.0 (demo feedback after G11a — see "Current status" below)  
 **Requires:** WordPress 6.0+, PHP 8.2+ (provisional — see `docs/ARCHITECTURE.md`)  
 **Hosted on:** SiteGround shared hosting (same account as the sibling plugins below)
 
@@ -31,7 +31,7 @@ It shares no code, database table, or credential with any of them — see
 
 ## Current status
 
-**G01–G09, G11 and G11a done — 0.12.1** (G10 deferred). The plugin activates, creates its tables, grants
+**G01–G09, G11 and G11a done — 0.13.0** (G10 deferred). The plugin activates, creates its tables, grants
 the `grants_*` capabilities to Administrator only (never Editor), and provides:
 
 - **Public application form** — put
@@ -189,3 +189,4 @@ cycle is required on the live site to run it** — see `CLAUDE.md` and
 | 0.11.0 | G11 privacy and retention: retention periods in Settings (suggested 24/84/36/12 months, trustee-confirmation box), Privacy & Retention screen with dry run and Apply (anonymise personal details and free text; awards, payments and decisions kept), WordPress personal-data exporter and eraser (open applications kept, shared addresses flagged), daily removal of expired submission keys, round-opening warning until periods confirmed, data-keeping `uninstall.php`, privacy-policy text. **Contains a migration — deactivate/reactivate required when upgrading.** |
 | 0.12.0 | G11a committee page: `[rotary_grants_committee]` website page (chosen in Settings) where reviewers and decision makers sign in, see their rounds and what needs attention, declare conflicts (singly or per round), review, add notes and record decisions (incl. over-budget confirmation and funding note, conditions, reopen); posts through the same handlers and services as admin; review-only users redirected from WordPress admin (profile excepted) with no admin bar; page never cached or indexed. No migration. |
 | 0.12.1 | Dashboard: replaced the out-of-date placeholder ("nothing can be submitted yet") with a "what needs attention" page: Finish setup (only while Settings are incomplete), current funding rounds with status, closing time and application count, applications to deal with (New / Under review / Waiting for the applicant, linking to the filtered list), and awards to pay (Unpaid / Part paid / still to pay). Fixed the Dashboard rendering twice (duplicate menu callback). No migration. |
+| 0.13.0 | Demo feedback: **testing mode** with Settings → Testing and go-live (administrators can delete all test data after typing a confirmation; settings, rounds and audit log kept; "Mark the site as live" switches it off permanently; Dashboard banner until then); rounds set by **date only** (open 00:00, close at Settings → "Rounds close at", default 17:00); fields needed before a round can open marked * on the round and Settings screens, with a prominent "Still needed / Ready to open" box; committee page shows each **review check under the answer it relates to**, other reviewers' findings alongside, a roll-up of recommendations, an explanation that reviews are advisory, and a warning (plus link buttons for organisation managers) when an application isn't linked to an organisation before approval — same roll-up and warning in admin; application form: "If you have any questions, please contact …", amount hint "enter a number only, the most we can award is £1,000", optional links to governing document and charter (form version 2). No migration. |

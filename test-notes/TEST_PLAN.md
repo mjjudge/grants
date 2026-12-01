@@ -551,6 +551,61 @@ Committee page; accounts: a reviewer (only `grants_review`), a decision maker
 - [ ] View source / response headers: `Cache-Control: no-cache…` and
       `X-Robots-Tag: noindex`
 
+## Section 11b — Demo feedback (0.13.0) **[SMOKE]**
+
+### Round setup and dates
+- [ ] Add Round shows "Start by creating a draft…"; fields needed to open
+      carry a red *; a draft saves with only label, fund name and year
+- [ ] Saved draft shows a yellow "Still needed before this round can open"
+      list (with a Settings link when settings are missing); when complete it
+      shows "Ready to open" and the Open round button
+- [ ] Opens/Closes are date pickers (no time); help says 00:00 / "close at
+      17:00 on this day"; Settings → Funding rounds → "Rounds close at"
+      changes that time for rounds saved afterwards
+- [ ] Open a round closing today: the form is available before 17:00 site
+      time and closed from 17:00 (check in summer and winter time once)
+- [ ] Settings: help email, recipients and privacy link carry *; saving with
+      them blank works
+
+### Application form
+- [ ] Top of form reads "If you have any questions, please contact …"
+- [ ] Amount hint: "In pounds — enter a number only. The most we can award is
+      £1,000." (round maximum, no ".00", no examples); entering more gives
+      "The most we can award is £1,000."
+- [ ] Optional "Link to your governing document / constitution" and "Link to
+      your charter" accept https:// links and reject other text; the links are
+      clickable on the admin view and the committee page
+
+### Committee page
+- [ ] After declaring no conflict, each eligibility check appears directly
+      under its answer (bank account, governing document, locally led,
+      committee, national branch, local benefit, one-off, exclusions);
+      "Your recommendation" and Save review are at the end; saving keeps
+      everything entered
+- [ ] Other reviewers' findings show under the same answers; "Reviews so far"
+      gives the roll-up (e.g. "2 reviews: 1 fund in full, 1 fund in part
+      (£500.00).") with each review collapsible
+- [ ] Decision section repeats the roll-up and explains reviews are advice
+- [ ] Unlinked application: decision section warns before the form. A user
+      with "Edit organisation…" sees suggested matches and "Create a new
+      organisation record"; using one returns to the page linked; a decision
+      maker without it sees "Ask the grants coordinator…". Decline/defer
+      still work unlinked; approve works once linked
+- [ ] Same roll-up, explanation and warning (with link to the Organisation
+      section) on the admin application screen
+- [ ] On a phone: inline checks stack and remain usable
+
+### Testing mode
+- [ ] Dashboard shows "Testing mode" banner until the site is marked live
+- [ ] Settings → Testing and go-live visible to administrators only; counts
+      match; wrong phrase refused; `DELETE TEST DATA` removes applications,
+      organisations, awards, payments, reviews, notes, email log — rounds,
+      settings and audit log kept; audit log has `test_data_reset`
+- [ ] Mark the site as live (tick required): delete form disappears, banner
+      gone, audit `site_marked_live`; a crafted POST to `grants_test_reset`
+      is refused
+- [ ] **Before real applications: mark the live site as live**
+
 ## Section 12 — Pre-launch final checks (G12) **[SMOKE]**
 
 - [ ] Full acceptance-test pass against `docs/06-acceptance-tests.md`

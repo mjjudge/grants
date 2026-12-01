@@ -48,7 +48,7 @@ $show    = static function ( string $field ) use ( $answers ): string {
 $groups = [
     __( 'Organisation and contact', 'rotary-grants' ) => [ 'organisation_name', 'charity_number', 'organisation_town', 'organisation_postcode', 'organisation_overview', 'website_url', 'facebook_url', 'other_social_label_1', 'other_social_url_1', 'other_social_label_2', 'other_social_url_2', 'other_social_label_3', 'other_social_url_3', 'contact_name', 'contact_role', 'contact_phone', 'contact_email' ],
     __( 'Initiative', 'rotary-grants' )               => [ 'proposed_use', 'expected_difference', 'local_benefit', 'one_off_initiative', 'one_off_explanation' ],
-    __( 'About the organisation', 'rotary-grants' )   => [ 'has_organisation_bank_account', 'has_governing_document', 'locally_led_and_run', 'locally_led_explanation', 'has_committee_or_support_group', 'is_local_branch', 'branch_explanation' ],
+    __( 'About the organisation', 'rotary-grants' )   => [ 'has_organisation_bank_account', 'has_governing_document', 'governing_document_url', 'charter_url', 'locally_led_and_run', 'locally_led_explanation', 'has_committee_or_support_group', 'is_local_branch', 'branch_explanation' ],
     __( 'Acknowledgements', 'rotary-grants' )         => [ 'exclusions_acknowledged', 'publicity_acknowledged', 'presentation_acknowledged', 'privacy_notice_acknowledged', 'future_round_email_opt_in', 'declaration_name', 'declaration_confirmed' ],
 ];
 ?>
@@ -130,7 +130,7 @@ $groups = [
         </tbody>
     </table>
 
-    <h2><?php esc_html_e( 'Organisation', 'rotary-grants' ); ?></h2>
+    <h2 id="grants-organisation"><?php esc_html_e( 'Organisation', 'rotary-grants' ); ?></h2>
     <?php if ( $organisation ) : ?>
         <p>
             <?php esc_html_e( 'Linked to', 'rotary-grants' ); ?>
@@ -253,7 +253,12 @@ $groups = [
                 <?php foreach ( $fields as $f ) : ?>
                     <tr>
                         <th scope="row"><?php echo esc_html( $labels[ $f ] ?? $f ); ?></th>
-                        <td><?php echo nl2br( esc_html( $show( $f ) ) ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped before nl2br ?></td>
+                        <?php $val = $show( $f ); ?>
+                        <?php if ( \Rotary\Grants\Services\ApplicationForm::field_type( $f ) === 'url' && preg_match( '#^https?://#i', $val ) ) : ?>
+                            <td><a href="<?php echo esc_url( $val ); ?>" target="_blank" rel="noopener noreferrer nofollow"><?php echo esc_html( $val ); ?></a></td>
+                        <?php else : ?>
+                            <td><?php echo nl2br( esc_html( $val ) ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped before nl2br ?></td>
+                        <?php endif; ?>
                     </tr>
                 <?php endforeach; ?>
             </tbody>

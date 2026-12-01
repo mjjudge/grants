@@ -12,7 +12,9 @@
  *   $award object|null, $award_conditions object[], $award_paid int,
  *   $decision_history object[] ([] unless clear), $budget array|null,
  *   $decision_state array|null  {input, code, data} after a refused decision,
- *   $error string  message from the last action.
+ *   $error string  message from the last action,
+ *   $organisation object|null  linked organisation row, $can_link bool (grants_manage_organisations),
+ *   $link_candidates list<array{organisation: object, score: int, reasons: string[]}>  suggested matches (unlinked, open applications only).
  */
 defined( 'ABSPATH' ) || exit;
 
@@ -93,48 +95,129 @@ $over = ( $decision_state['code'] ?? '' ) === 'over_budget';
     <?php endif; ?>
 </section>
 
+<?php
+// ---------------------------------------------------------------------------
+// Reviews so far (summary + each review, collapsed). Only once declared clear.
+// ---------------------------------------------------------------------------
+$others = $is_clear ? array_values( array_filter( $reviews, static fn( $r ) => ! $my_review || (int) $r->id !== (int) $my_review->id ) ) : [];
+$review_inline = $is_clear && $can_review;
+$is_url = static fn( string $f ): bool => \Rotary\Grants\Services\ApplicationForm::field_type( $f ) === 'url';
+// Optional answers left out when empty, to keep the page short.
+$optional = [ 'charity_number', 'facebook_url', 'other_social_url_1', 'other_social_url_2', 'other_social_url_3', 'governing_document_url', 'charter_url', 'one_off_explanation', 'locally_led_explanation', 'branch_explanation' ];
+// The application in reading order; 'check:x' places that eligibility check directly under the answers it relates to.
+$sections = [
+    __( 'Organisation', 'rotary-grants' )           => [ 'organisation_name', 'charity_number', 'organisation_town', 'organisation_postcode', 'website_url', 'facebook_url', 'other_social_url_1', 'other_social_url_2', 'other_social_url_3', 'organisation_overview' ],
+    __( 'The request', 'rotary-grants' )            => [ 'amount', 'proposed_use', 'expected_difference', 'local_benefit', 'check:local_benefit', 'one_off_initiative', 'one_off_explanation', 'check:one_off', 'check:no_exclusion' ],
+    __( 'About the organisation', 'rotary-grants' ) => [ 'has_organisation_bank_account', 'check:bank_account', 'has_governing_document', 'governing_document_url', 'charter_url', 'check:governing_document', 'locally_led_and_run', 'locally_led_explanation', 'check:locally_led', 'has_committee_or_support_group', 'check:committee', 'is_local_branch', 'branch_explanation', 'check:national_branch' ],
+    __( 'Contact', 'rotary-grants' )                => [ 'contact_name', 'contact_role', 'contact_email', 'contact_phone' ],
+];
+?>
 <?php if ( $is_clear ) : ?>
     <section class="grants-portal__section">
-        <h3><?php esc_html_e( 'Reviews', 'rotary-grants' ); ?></h3>
-        <?php if ( ! $reviews ) : ?><p><?php esc_html_e( 'No reviews yet.', 'rotary-grants' ); ?></p><?php endif; ?>
+        <h3><?php esc_html_e( 'Reviews so far', 'rotary-grants' ); ?></h3>
+        <p class="grants-portal__rollup"><?php echo esc_html( ReviewService::summary( $reviews ) ); ?></p>
         <?php foreach ( $reviews as $r ) : ?>
-            <article class="grants-portal__review">
-                <p><strong><?php echo esc_html( (string) $r->display_name ); ?></strong>: <?php echo esc_html( ReviewService::recommendation_label( $r->recommendation ) . ( $r->recommended_pence !== null ? ' ' . Money::format_gbp( $r->recommended_pence ) : '' ) ); ?>
-                    <span class="grants-portal__muted"><?php echo esc_html( SiteTime::display( $r->reviewed_at ) ); ?></span></p>
+            <details class="grants-portal__review">
+                <summary><strong><?php echo esc_html( (string) $r->display_name ); ?></strong>: <?php echo esc_html( ReviewService::recommendation_label( $r->recommendation ) . ( $r->recommended_pence !== null ? ' ' . Money::format_gbp( $r->recommended_pence ) : '' ) ); ?>
+                    <span class="grants-portal__muted"><?php echo esc_html( SiteTime::display( $r->reviewed_at ) ); ?></span></summary>
                 <ul>
                     <?php foreach ( $checks as $k => $label ) : $f = $r->findings[ $k ] ?? [ 'finding' => 'not_checked', 'note' => '' ]; if ( $f['finding'] === 'not_checked' && $f['note'] === '' ) { continue; } ?>
                         <li class="grants-portal__finding--<?php echo esc_attr( $f['finding'] ); ?>"><?php echo esc_html( ReviewService::finding_label( $f['finding'] ) . ': ' . $label . ( $f['note'] !== '' ? ' — ' . $f['note'] : '' ) ); ?></li>
                     <?php endforeach; ?>
                 </ul>
                 <?php if ( (string) $r->notes !== '' ) : ?><p><?php echo nl2br( esc_html( (string) $r->notes ) ); // phpcs:ignore WordPress.Security.EscapeOutput ?></p><?php endif; ?>
-            </article>
-        <?php endforeach; ?>
-
-        <?php if ( $can_review ) : ?>
-            <details class="grants-portal__review-form"<?php echo $my_review ? '' : ' open'; ?>>
-                <summary><strong><?php echo $my_review ? esc_html__( 'Update my review', 'rotary-grants' ) : esc_html__( 'Add my review', 'rotary-grants' ); ?></strong></summary>
-                <?php $form( 'review_save' ); ?>
-                    <?php foreach ( $checks as $k => $label ) : $cur = $my_review->findings[ $k ] ?? [ 'finding' => 'not_checked', 'note' => '' ]; ?>
-                        <div class="grants-portal__check">
-                            <label for="gp-f-<?php echo esc_attr( $k ); ?>"><?php echo esc_html( $label ); ?></label>
-                            <select id="gp-f-<?php echo esc_attr( $k ); ?>" name="findings[<?php echo esc_attr( $k ); ?>]">
-                                <?php foreach ( ReviewService::FINDINGS as $f ) : ?><option value="<?php echo esc_attr( $f ); ?>" <?php selected( $cur['finding'], $f ); ?>><?php echo esc_html( ReviewService::finding_label( $f ) ); ?></option><?php endforeach; ?>
-                            </select>
-                            <input type="text" name="finding_notes[<?php echo esc_attr( $k ); ?>]" value="<?php echo esc_attr( $cur['note'] ); ?>" placeholder="<?php esc_attr_e( 'What you checked, any doubt', 'rotary-grants' ); ?>" aria-label="<?php echo esc_attr( $label . ' — ' . __( 'note', 'rotary-grants' ) ); ?>">
-                        </div>
-                    <?php endforeach; ?>
-                    <label class="grants-portal__field"><?php esc_html_e( 'Recommendation', 'rotary-grants' ); ?>
-                        <select name="recommendation"><?php foreach ( ReviewService::RECOMMENDATIONS as $rec ) : ?><option value="<?php echo esc_attr( $rec ); ?>" <?php selected( $my_review->recommendation ?? 'none', $rec ); ?>><?php echo esc_html( ReviewService::recommendation_label( $rec ) ); ?></option><?php endforeach; ?></select></label>
-                    <label class="grants-portal__field"><?php esc_html_e( 'Part amount (£), if recommending part', 'rotary-grants' ); ?>
-                        <input type="text" inputmode="decimal" name="recommended_amount" value="<?php echo esc_attr( ( $my_review && $my_review->recommendation === 'fund_partial' ) ? Money::to_input( $my_review->recommended_pence ) : '' ); ?>"></label>
-                    <label class="grants-portal__field"><?php esc_html_e( 'Private notes for the committee', 'rotary-grants' ); ?>
-                        <textarea name="notes" rows="4"><?php echo esc_textarea( (string) ( $my_review->notes ?? '' ) ); ?></textarea></label>
-                    <button type="submit" class="grants-portal__button grants-portal__button--primary"><?php esc_html_e( 'Save review', 'rotary-grants' ); ?></button>
-                </form>
             </details>
+        <?php endforeach; ?>
+        <?php if ( $review_inline ) : ?>
+            <p><a href="#grants-application"><?php echo $my_review ? esc_html__( 'Update my review ↓', 'rotary-grants' ) : esc_html__( 'Add my review ↓ — the checks appear beside the answers below', 'rotary-grants' ); ?></a></p>
         <?php endif; ?>
     </section>
+<?php endif; ?>
 
+<section class="grants-portal__section" id="grants-application">
+    <h3><?php echo $review_inline ? esc_html__( 'The application, with your review', 'rotary-grants' ) : esc_html__( 'The application, as submitted', 'rotary-grants' ); ?></h3>
+    <p class="grants-portal__muted"><?php echo esc_html( sprintf( /* translators: %s: date */ __( 'Received %s', 'rotary-grants' ), SiteTime::display( $app->submitted_at ) ) ); ?>
+        <?php if ( $review_inline ) : ?> · <?php esc_html_e( 'Your checks sit under the answers they relate to. Nothing is saved until you press "Save review" at the end.', 'rotary-grants' ); ?><?php endif; ?></p>
+    <?php if ( $review_inline ) : ?><?php $form( 'review_save' ); ?><?php endif; ?>
+    <?php foreach ( $sections as $heading => $items ) : ?>
+        <h4 class="grants-portal__answers-heading"><?php echo esc_html( $heading ); ?></h4>
+        <dl class="grants-portal__answers">
+            <?php foreach ( $items as $item ) : ?>
+                <?php if ( str_starts_with( $item, 'check:' ) ) : ?>
+                    <?php
+                    $k = substr( $item, 6 );
+                    if ( ! isset( $checks[ $k ] ) || ( ! $review_inline && ! $others ) ) { continue; }
+                    ?>
+                    <dd class="grants-portal__inline-check">
+                        <?php foreach ( $others as $r ) : $of = $r->findings[ $k ] ?? [ 'finding' => 'not_checked', 'note' => '' ]; if ( $of['finding'] === 'not_checked' && $of['note'] === '' ) { continue; } ?>
+                            <div class="grants-portal__muted grants-portal__finding--<?php echo esc_attr( $of['finding'] ); ?>"><?php echo esc_html( (string) $r->display_name . ': ' . ReviewService::finding_label( $of['finding'] ) . ( $of['note'] !== '' ? ' — ' . $of['note'] : '' ) ); ?></div>
+                        <?php endforeach; ?>
+                        <?php if ( $review_inline ) : $cur = $my_review->findings[ $k ] ?? [ 'finding' => 'not_checked', 'note' => '' ]; ?>
+                            <div class="grants-portal__check">
+                                <label for="gp-f-<?php echo esc_attr( $k ); ?>"><strong><?php esc_html_e( 'Your check:', 'rotary-grants' ); ?></strong> <?php echo esc_html( $checks[ $k ] ); ?></label>
+                                <select id="gp-f-<?php echo esc_attr( $k ); ?>" name="findings[<?php echo esc_attr( $k ); ?>]">
+                                    <?php foreach ( ReviewService::FINDINGS as $fv ) : ?><option value="<?php echo esc_attr( $fv ); ?>" <?php selected( $cur['finding'], $fv ); ?>><?php echo esc_html( ReviewService::finding_label( $fv ) ); ?></option><?php endforeach; ?>
+                                </select>
+                                <input type="text" name="finding_notes[<?php echo esc_attr( $k ); ?>]" value="<?php echo esc_attr( $cur['note'] ); ?>" placeholder="<?php esc_attr_e( 'What you checked, any doubt', 'rotary-grants' ); ?>" aria-label="<?php echo esc_attr( $checks[ $k ] . ' — ' . __( 'note', 'rotary-grants' ) ); ?>">
+                            </div>
+                        <?php endif; ?>
+                    </dd>
+                <?php elseif ( $item === 'amount' ) : ?>
+                    <dt><?php echo esc_html( $labels['requested_amount_gbp'] ?? __( 'Amount requested', 'rotary-grants' ) ); ?></dt>
+                    <dd><strong><?php echo esc_html( $fmt( $app->requested_pence ) ); ?></strong></dd>
+                <?php else : ?>
+                    <?php
+                    $value = $show( $item );
+                    if ( $value === '—' && in_array( $item, $optional, true ) ) { continue; }
+                    $label = $labels[ $item ] ?? $item;
+                    if ( preg_match( '/^other_social_url_(\d)$/', $item, $mm ) && ( $answers[ 'other_social_label_' . $mm[1] ] ?? '' ) !== '' ) {
+                        $label = (string) $answers[ 'other_social_label_' . $mm[1] ];
+                    }
+                    ?>
+                    <dt><?php echo esc_html( $label ); ?></dt>
+                    <dd>
+                        <?php if ( $is_url( $item ) && preg_match( '#^https?://#i', $value ) ) : ?>
+                            <a href="<?php echo esc_url( $value ); ?>" target="_blank" rel="noopener noreferrer nofollow"><?php echo esc_html( $value ); ?></a>
+                        <?php else : ?>
+                            <?php echo nl2br( esc_html( $value ) ); // phpcs:ignore WordPress.Security.EscapeOutput ?>
+                        <?php endif; ?>
+                    </dd>
+                <?php endif; ?>
+            <?php endforeach; ?>
+        </dl>
+    <?php endforeach; ?>
+    <?php if ( $review_inline ) : ?>
+            <div class="grants-portal__my-recommendation">
+                <h4><?php esc_html_e( 'Your recommendation', 'rotary-grants' ); ?></h4>
+                <label class="grants-portal__field"><?php esc_html_e( 'Recommendation', 'rotary-grants' ); ?>
+                    <select name="recommendation"><?php foreach ( ReviewService::RECOMMENDATIONS as $rec ) : ?><option value="<?php echo esc_attr( $rec ); ?>" <?php selected( $my_review->recommendation ?? 'none', $rec ); ?>><?php echo esc_html( ReviewService::recommendation_label( $rec ) ); ?></option><?php endforeach; ?></select></label>
+                <label class="grants-portal__field"><?php esc_html_e( 'Part amount (£), if recommending part', 'rotary-grants' ); ?>
+                    <input type="text" inputmode="decimal" name="recommended_amount" value="<?php echo esc_attr( ( $my_review && $my_review->recommendation === 'fund_partial' ) ? Money::to_input( $my_review->recommended_pence ) : '' ); ?>"></label>
+                <label class="grants-portal__field"><?php esc_html_e( 'Private notes for the committee', 'rotary-grants' ); ?>
+                    <textarea name="notes" rows="4"><?php echo esc_textarea( (string) ( $my_review->notes ?? '' ) ); ?></textarea></label>
+                <button type="submit" class="grants-portal__button grants-portal__button--primary"><?php esc_html_e( 'Save review', 'rotary-grants' ); ?></button>
+            </div>
+        </form>
+    <?php endif; ?>
+</section>
+
+<?php if ( $history ) : ?>
+    <section class="grants-portal__section">
+        <h3><?php esc_html_e( 'Previous applications from this organisation', 'rotary-grants' ); ?></h3>
+        <ul>
+            <?php foreach ( $history as $h ) : $ha = $h['app']; ?>
+                <li><?php echo esc_html( sprintf(
+                    /* translators: 1: round, 2: requested, 3: status, 4: awarded/paid */
+                    __( '%1$s — requested %2$s — %3$s%4$s', 'rotary-grants' ),
+                    $ha->fund_name . ' ' . $ha->round_label, $fmt( $ha->requested_pence ), ApplicationStatus::label( $ha->status ),
+                    $h['award'] && $h['award']->status === 'approved' ? ' — ' . sprintf( /* translators: 1: awarded, 2: paid */ __( 'awarded %1$s, paid %2$s', 'rotary-grants' ), $fmt( $h['award']->approved_pence ), Money::format_gbp( $h['paid'] ) ) : ''
+                ) ); ?></li>
+            <?php endforeach; ?>
+        </ul>
+    </section>
+<?php endif; ?>
+
+<?php if ( $is_clear ) : ?>
     <section class="grants-portal__section">
         <h3><?php esc_html_e( 'Committee notes', 'rotary-grants' ); ?></h3>
         <?php if ( ! $notes ) : ?><p><?php esc_html_e( 'Nothing recorded yet.', 'rotary-grants' ); ?></p><?php endif; ?>
@@ -155,6 +238,34 @@ $over = ( $decision_state['code'] ?? '' ) === 'over_budget';
 
     <section class="grants-portal__section" id="grants-decision">
         <h3><?php esc_html_e( 'Decision', 'rotary-grants' ); ?></h3>
+        <p class="grants-portal__rollup"><strong><?php esc_html_e( 'Reviewers\' recommendations:', 'rotary-grants' ); ?></strong> <?php echo esc_html( ReviewService::summary( $reviews ) ); ?></p>
+        <?php if ( $can_decide && ApplicationStatus::is_open( $app->status ) ) : ?>
+            <p class="grants-portal__muted"><?php esc_html_e( 'Reviews are advice to the committee — they are not votes, and they do not decide anything on their own. Whoever records the decision below does so on the committee\'s behalf, so record what the committee agreed (for example at its meeting), including any amount different from what reviewers suggested.', 'rotary-grants' ); ?></p>
+        <?php endif; ?>
+        <?php if ( ! $organisation && ApplicationStatus::is_open( $app->status ) ) : ?>
+            <div class="grants-portal__warning" id="grants-link-organisation">
+                <p><strong><?php esc_html_e( 'Not yet linked to an organisation record.', 'rotary-grants' ); ?></strong>
+                    <?php esc_html_e( 'An award is made to an organisation, so this application must be linked to one before it can be approved. Declining or deferring does not need it.', 'rotary-grants' ); ?></p>
+                <?php if ( $can_link ) : ?>
+                    <?php foreach ( $link_candidates as $cand ) : $o = $cand['organisation']; ?>
+                        <?php $form( 'organisation_link' ); ?>
+                            <input type="hidden" name="organisation_id" value="<?php echo esc_attr( (string) $o->id ); ?>">
+                            <input type="hidden" name="row_version" value="<?php echo esc_attr( (string) $app->row_version ); ?>">
+                            <button type="submit" class="grants-portal__button"><?php echo esc_html( sprintf( /* translators: 1: organisation name, 2: town */ __( 'Link to existing: %1$s (%2$s)', 'rotary-grants' ), $o->name, $o->town !== '' ? $o->town : '—' ) ); ?></button>
+                            <span class="grants-portal__muted"><?php echo esc_html( implode( ', ', $cand['reasons'] ) ); ?></span>
+                        </form>
+                    <?php endforeach; ?>
+                    <?php $form( 'organisation_link' ); ?>
+                        <input type="hidden" name="organisation_id" value="0">
+                        <input type="hidden" name="row_version" value="<?php echo esc_attr( (string) $app->row_version ); ?>">
+                        <button type="submit" class="grants-portal__button"><?php esc_html_e( 'Create a new organisation record from this application', 'rotary-grants' ); ?></button>
+                        <?php if ( $link_candidates ) : ?><span class="grants-portal__muted"><?php esc_html_e( 'Only if none of the matches above is the same organisation.', 'rotary-grants' ); ?></span><?php endif; ?>
+                    </form>
+                <?php else : ?>
+                    <p><?php esc_html_e( 'Ask the grants coordinator to link it (Rotary Grants → Applications → this application). You can still decline or defer now.', 'rotary-grants' ); ?></p>
+                <?php endif; ?>
+            </div>
+        <?php endif; ?>
         <?php if ( $budget ) : ?>
             <p class="grants-portal__stats"><?php esc_html_e( 'Round budget', 'rotary-grants' ); ?> <strong><?php echo esc_html( $fmt( $budget['budget'] ) ); ?></strong> ·
                 <?php esc_html_e( 'approved', 'rotary-grants' ); ?> <strong><?php echo esc_html( $fmt( $budget['committed'] ) ); ?></strong> ·
@@ -224,32 +335,5 @@ $over = ( $decision_state['code'] ?? '' ) === 'over_budget';
         <?php elseif ( ! $decision_history ) : ?>
             <p class="grants-portal__muted"><?php esc_html_e( 'Not decided yet.', 'rotary-grants' ); ?></p>
         <?php endif; ?>
-    </section>
-<?php endif; ?>
-
-<section class="grants-portal__section">
-    <h3><?php esc_html_e( 'The application, as submitted', 'rotary-grants' ); ?></h3>
-    <p class="grants-portal__muted"><?php echo esc_html( sprintf( /* translators: %s: date */ __( 'Received %s', 'rotary-grants' ), SiteTime::display( $app->submitted_at ) ) ); ?></p>
-    <dl class="grants-portal__answers">
-        <?php foreach ( [ 'organisation_name', 'charity_number', 'organisation_town', 'organisation_postcode', 'website_url', 'organisation_overview', 'proposed_use', 'expected_difference', 'local_benefit', 'one_off_initiative', 'one_off_explanation', 'has_organisation_bank_account', 'has_governing_document', 'locally_led_and_run', 'locally_led_explanation', 'has_committee_or_support_group', 'is_local_branch', 'branch_explanation', 'contact_name', 'contact_role', 'contact_email', 'contact_phone' ] as $f ) : ?>
-            <dt><?php echo esc_html( $labels[ $f ] ?? $f ); ?></dt>
-            <dd><?php echo nl2br( esc_html( $show( $f ) ) ); // phpcs:ignore WordPress.Security.EscapeOutput ?></dd>
-        <?php endforeach; ?>
-    </dl>
-</section>
-
-<?php if ( $history ) : ?>
-    <section class="grants-portal__section">
-        <h3><?php esc_html_e( 'Previous applications from this organisation', 'rotary-grants' ); ?></h3>
-        <ul>
-            <?php foreach ( $history as $h ) : $ha = $h['app']; ?>
-                <li><?php echo esc_html( sprintf(
-                    /* translators: 1: round, 2: requested, 3: status, 4: awarded/paid */
-                    __( '%1$s — requested %2$s — %3$s%4$s', 'rotary-grants' ),
-                    $ha->fund_name . ' ' . $ha->round_label, $fmt( $ha->requested_pence ), ApplicationStatus::label( $ha->status ),
-                    $h['award'] && $h['award']->status === 'approved' ? ' — ' . sprintf( /* translators: 1: awarded, 2: paid */ __( 'awarded %1$s, paid %2$s', 'rotary-grants' ), $fmt( $h['award']->approved_pence ), Money::format_gbp( $h['paid'] ) ) : ''
-                ) ); ?></li>
-            <?php endforeach; ?>
-        </ul>
     </section>
 <?php endif; ?>

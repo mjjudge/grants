@@ -59,6 +59,15 @@ final class Money {
     }
 
     /**
+     * Like format_gbp() but drops ".00" for whole pounds: 100000 → "£1,000",
+     * 150050 → "£1,500.50". For wording shown to applicants.
+     */
+    public static function format_gbp_short( int $pence ): string {
+        $full = self::format_gbp( $pence );
+        return str_ends_with( $full, '.00' ) ? substr( $full, 0, -3 ) : $full;
+    }
+
+    /**
      * Pence as an unformatted input value, e.g. 150050 → "1500.50", for
      * re-populating a form field.
      */

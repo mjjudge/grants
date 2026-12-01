@@ -26,7 +26,7 @@ class CommitteeActions {
     private const ACTIONS = [
         'declare', 'declare_round', 'review_save', 'note_add', 'info_draft', 'info_send', 'info_discard',
         'addendum_add', 'status_change', 'duplicate_mark', 'duplicate_unmark',
-        'decide', 'reopen', 'condition_fulfil', 'notice_draft',
+        'decide', 'reopen', 'condition_fulfil', 'notice_draft', 'organisation_link',
     ];
 
     public function register(): void {
@@ -80,6 +80,24 @@ class CommitteeActions {
             'recommended_amount' => $this->text( 'recommended_amount' ),
             'notes'              => $this->text( 'notes' ),
         ] ), 'review_saved' );
+    }
+
+    /**
+     * Link the application to an organisation from the committee page (a
+     * suggested match, or 0 = create one from the application). Needs
+     * grants_manage_organisations — enforced in OrganisationService.
+     */
+    public function handle_organisation_link(): void {
+        $app = $this->guard();
+        if ( ! current_user_can( \Rotary\Grants\Services\OrganisationService::CAPABILITY ) ) {
+            wp_die( esc_html__( 'Access denied.', 'rotary-grants' ), 403 );
+        }
+        $result = ( new \Rotary\Grants\Services\OrganisationService() )->link_application(
+            $app,
+            absint( $_POST['organisation_id'] ?? 0 ),
+            absint( $_POST['row_version'] ?? 0 )
+        );
+        $this->finish( $app, $result, ! is_wp_error( $result ) && $result['created'] ? 'linked_new' : 'linked' );
     }
 
     public function handle_note_add(): void {

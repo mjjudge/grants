@@ -44,3 +44,13 @@
 .grants-portal__answers dt { font-weight: 600; margin-top: .75rem; }
 .grants-portal__answers dd { margin: .25rem 0 0; }
 .grants-portal .screen-reader-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(1px, 1px, 1px, 1px); }
+/* 0.13.0 — review checks shown under the answers they relate to. */
+.grants-portal__answers-heading { margin: 1.5rem 0 0; padding-bottom: .25rem; border-bottom: 1px solid #dcdcde; }
+.grants-portal__answers dd.grants-portal__inline-check { margin: .5rem 0 .75rem; padding: .25rem .75rem; background: #f6f7f7; border-left: 3px solid #2271b1; border-radius: 0 4px 4px 0; }
+.grants-portal__inline-check .grants-portal__check { border-bottom: 0; }
+.grants-portal__inline-check select, .grants-portal__inline-check input[type="text"] { width: 100%; padding: .4rem; font-size: 1rem; }
+.grants-portal__my-recommendation { margin-top: 1.5rem; padding: .75rem 1rem; border: 2px solid #2271b1; border-radius: 6px; background: #f6f9fc; }
+.grants-portal__my-recommendation h4 { margin-top: 0; }
+.grants-portal__rollup { font-size: 1.05em; }
+.grants-portal__review summary { cursor: pointer; }
+#grants-link-organisation form { margin: .5rem 0; }

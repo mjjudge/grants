@@ -22,6 +22,7 @@ class Plugin {
         if ( is_admin() ) {
             ( new \Rotary\Grants\Admin\Menu() )->register();
             ( new \Rotary\Grants\Admin\SettingsPage() )->register();
+            ( new \Rotary\Grants\Admin\TestDataActions() )->register();
             ( new \Rotary\Grants\Admin\RoundEditPage() )->register();
             ( new \Rotary\Grants\Admin\NotificationsPage() )->register();
             ( new \Rotary\Grants\Admin\ApplicationListPage() )->register();

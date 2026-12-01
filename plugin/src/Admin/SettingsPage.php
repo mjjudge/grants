@@ -42,6 +42,7 @@ class SettingsPage {
             SettingsService::MAIL_FROM_ADDRESS       => $service->get( SettingsService::MAIL_FROM_ADDRESS ),
             SettingsService::NOTIFICATIONS_PAUSED    => $service->get( SettingsService::NOTIFICATIONS_PAUSED ),
             SettingsService::REPORTING_YEAR_START    => $service->get( SettingsService::REPORTING_YEAR_START ),
+            SettingsService::ROUND_CLOSING_TIME      => $service->round_closing_time(),
             SettingsService::RETENTION_CONFIRMED     => $service->get( SettingsService::RETENTION_CONFIRMED ),
             SettingsService::COMMITTEE_PAGE_ID       => $service->get( SettingsService::COMMITTEE_PAGE_ID ),
         ];
@@ -60,6 +61,12 @@ class SettingsPage {
         }
 
         $notice         = sanitize_key( $_GET['grants_notice'] ?? '' );
+        $can_admin      = current_user_can( 'manage_options' );
+        $is_live        = $service->is_live();
+        $test_counts    = $can_admin && ! $is_live ? ( new \Rotary\Grants\Services\TestDataService() )->counts() : [];
+        $test_error     = $notice === 'test_error' ? TestDataActions::take_error() : '';
+        $test_nonce     = [ TestDataActions::NONCE_ACTION, TestDataActions::NONCE_FIELD ];
+        $test_phrase    = \Rotary\Grants\Services\TestDataService::CONFIRMATION;
         $max_recipients = SettingsService::MAX_RECIPIENTS;
         $nonce_action   = self::NONCE_ACTION;
         $nonce_field    = self::NONCE_FIELD;
@@ -82,6 +89,7 @@ class SettingsPage {
             SettingsService::MAIL_FROM_ADDRESS       => sanitize_text_field( wp_unslash( $_POST['mail_from_address'] ?? '' ) ),
             SettingsService::NOTIFICATIONS_PAUSED    => ( $_POST['notifications_paused'] ?? '' ) === '1' ? '1' : '',
             SettingsService::REPORTING_YEAR_START    => (string) absint( $_POST['reporting_year_start_month'] ?? 1 ),
+            SettingsService::ROUND_CLOSING_TIME      => sanitize_text_field( wp_unslash( $_POST['round_closing_time'] ?? '' ) ), // validated as HH:MM by the service
             SettingsService::RETENTION_CONFIRMED     => ( $_POST['retention_confirmed'] ?? '' ) === '1' ? '1' : '',
             SettingsService::COMMITTEE_PAGE_ID       => (string) absint( $_POST['committee_page_id'] ?? 0 ),
         ];

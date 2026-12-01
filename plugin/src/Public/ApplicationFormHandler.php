@@ -234,7 +234,7 @@ class ApplicationFormHandler {
             'labels'         => ApplicationForm::labels(),
             'help_email'     => $help,
             'privacy_url'    => $settings->get( SettingsService::PRIVACY_NOTICE_URL ),
-            'cap_display'    => $round->cap_pence !== null ? Money::format_gbp( $round->cap_pence ) : '',
+            'cap_display'    => $round->cap_pence !== null ? Money::format_gbp_short( $round->cap_pence ) : '',
             'closes_display' => SiteTime::display( $round->closes_at ),
             'action_url'     => remove_query_arg( self::SUBMITTED_ARG ),
             'hidden'         => [

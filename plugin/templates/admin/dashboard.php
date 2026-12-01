@@ -12,6 +12,8 @@
  *   $mail_counts      array<string,int>  Notification counts by status (pending/sent/failed).
  *   $mail_paused      bool    Whether email sending is paused in Settings.
  *   $mail_url         string  URL of the Notifications screen.
+ *   $is_live          bool    Site marked live in Settings → Testing and go-live.
+ *   $testing_url      string  That section's URL ('' unless the user is an administrator).
  *   $rounds           list<array{round:object, phase:string, app_count:int}>  Open and closed rounds, newest first.
  *   $draft_count      int     Number of draft rounds.
  *   $rounds_url       string  Funding Rounds screen URL.
@@ -52,6 +54,14 @@ $setup_rows = [
 ?>
 <div class="wrap grants-admin grants-dashboard">
     <h1><?php esc_html_e( 'Rotary Grants', 'rotary-grants' ); ?></h1>
+
+    <?php if ( ! $is_live ) : ?>
+        <div class="notice notice-info inline"><p>
+            <strong><?php esc_html_e( 'Testing mode.', 'rotary-grants' ); ?></strong>
+            <?php esc_html_e( 'Anything submitted now can be deleted before launch. Mark the site as live when the club starts taking real applications.', 'rotary-grants' ); ?>
+            <?php if ( $testing_url !== '' ) : ?><a href="<?php echo esc_url( $testing_url ); ?>"><?php esc_html_e( 'Testing and go-live', 'rotary-grants' ); ?></a><?php endif; ?>
+        </p></div>
+    <?php endif; ?>
 
     <?php if ( $mail_counts['failed'] > 0 ) : ?>
         <div class="notice notice-error inline"><p>

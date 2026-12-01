@@ -35,6 +35,8 @@ class DashboardPage {
         $mail_counts     = ( new NotificationService() )->counts();
         $mail_paused     = $settings->notifications_paused();
         $mail_url        = add_query_arg( 'page', 'grants-notifications', admin_url( 'admin.php' ) );
+        $is_live         = $settings->is_live();
+        $testing_url     = current_user_can( 'manage_options' ) ? add_query_arg( 'page', 'grants-settings', admin_url( 'admin.php' ) ) . '#grants-testing' : '';
 
         // Current rounds: open (any phase) and closed (decisions may still be under way).
         $round_service = new RoundService();

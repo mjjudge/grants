@@ -15,7 +15,13 @@
  *                                         After a failed save, these are what was submitted.
  *   $errors         array<string,string>  Error messages keyed by setting key
  *                                         (or 'forbidden' / 'db_error').
- *   $notice         string                'saved', 'error', or ''.
+ *   $notice         string                'saved', 'error', 'test_reset', 'went_live', 'test_error', or ''.
+ *   $can_admin      bool                  User is a site administrator (manage_options).
+ *   $is_live        bool                  Site marked live (test data can no longer be deleted).
+ *   $test_counts    array<string,int>     applications/organisations/awards/payments counts ([] unless admin and testing).
+ *   $test_error     string                Error from the last test-data action, or ''.
+ *   $test_nonce     array{0:string,1:string}  Nonce action and field for the testing forms.
+ *   $test_phrase    string                Phrase to type to confirm deleting test data.
  *   $max_recipients int                   Maximum number of notification recipients.
  *   $nonce_action   string                Nonce action for the form.
  *   $nonce_field    string                Nonce field name for the form.
@@ -64,10 +70,12 @@ $field_ids        = [
         <input type="hidden" name="action" value="grants_settings_save">
         <?php wp_nonce_field( $nonce_action, $nonce_field ); ?>
 
+        <p class="description"><span class="grants-required" aria-hidden="true">*</span> <?php esc_html_e( 'Needed before a funding round can open. You can save this page with any of them still blank and come back later.', 'rotary-grants' ); ?></p>
+
         <h2><?php esc_html_e( 'Applicant contact', 'rotary-grants' ); ?></h2>
         <table class="form-table" role="presentation">
             <tr>
-                <th scope="row"><label for="grants-help-email"><?php esc_html_e( 'Help/contact email', 'rotary-grants' ); ?></label></th>
+                <th scope="row"><label for="grants-help-email"><?php esc_html_e( 'Help/contact email', 'rotary-grants' ); ?> <span class="grants-required" aria-hidden="true">*</span></label></th>
                 <td>
                     <input type="email" id="grants-help-email" name="help_email" class="regular-text"
                            value="<?php echo esc_attr( $values['help_email'] ?? '' ); ?>"
@@ -84,7 +92,7 @@ $field_ids        = [
         <h2><?php esc_html_e( 'Staff notifications', 'rotary-grants' ); ?></h2>
         <table class="form-table" role="presentation">
             <tr>
-                <th scope="row"><label for="grants-notification-recipients"><?php esc_html_e( 'New-application recipients', 'rotary-grants' ); ?></label></th>
+                <th scope="row"><label for="grants-notification-recipients"><?php esc_html_e( 'New-application recipients', 'rotary-grants' ); ?> <span class="grants-required" aria-hidden="true">*</span></label></th>
                 <td>
                     <textarea id="grants-notification-recipients" name="notification_recipients" rows="5" class="large-text code"
                               aria-describedby="grants-notification-recipients-desc<?php echo $recipients_error ? ' grants-notification-recipients-error' : ''; ?>"
@@ -108,7 +116,7 @@ $field_ids        = [
         <h2><?php esc_html_e( 'Privacy notice', 'rotary-grants' ); ?></h2>
         <table class="form-table" role="presentation">
             <tr>
-                <th scope="row"><label for="grants-privacy-notice-url"><?php esc_html_e( 'Privacy notice link', 'rotary-grants' ); ?></label></th>
+                <th scope="row"><label for="grants-privacy-notice-url"><?php esc_html_e( 'Privacy notice link', 'rotary-grants' ); ?> <span class="grants-required" aria-hidden="true">*</span></label></th>
                 <td>
                     <input type="url" id="grants-privacy-notice-url" name="privacy_notice_url" class="regular-text"
                            value="<?php echo esc_attr( $values['privacy_notice_url'] ?? '' ); ?>"
@@ -186,6 +194,18 @@ $field_ids        = [
             </tr>
         </table>
 
+        <h2><?php esc_html_e( 'Funding rounds', 'rotary-grants' ); ?></h2>
+        <table class="form-table" role="presentation">
+            <tr>
+                <th scope="row"><label for="grants-round-closing-time"><?php esc_html_e( 'Rounds close at', 'rotary-grants' ); ?></label></th>
+                <td>
+                    <input type="time" id="grants-round-closing-time" name="round_closing_time" value="<?php echo esc_attr( $values['round_closing_time'] ?? '17:00' ); ?>" step="60"<?php echo isset( $errors['round_closing_time'] ) ? ' aria-invalid="true"' : ''; ?>>
+                    <?php if ( isset( $errors['round_closing_time'] ) ) : ?><p class="grants-field-error"><?php echo esc_html( $errors['round_closing_time'] ); ?></p><?php endif; ?>
+                    <p class="description"><?php esc_html_e( 'Rounds are set up with dates only: they open at the start of the opening date (00:00) and close at this time on the closing date. Changing it affects rounds you save from now on, not rounds already saved.', 'rotary-grants' ); ?></p>
+                </td>
+            </tr>
+        </table>
+
         <h2 id="grants-committee-page"><?php esc_html_e( 'Committee page', 'rotary-grants' ); ?></h2>
         <table class="form-table" role="presentation">
             <tr>
@@ -229,4 +249,37 @@ $field_ids        = [
 
         <?php submit_button( __( 'Save settings', 'rotary-grants' ) ); ?>
     </form>
+
+    <?php if ( $can_admin ) : ?>
+        <hr>
+        <h2 id="grants-testing"><?php esc_html_e( 'Testing and go-live', 'rotary-grants' ); ?></h2>
+        <?php if ( $notice === 'test_reset' ) : ?><div class="notice notice-success inline"><p><?php esc_html_e( 'All test data has been deleted. Settings and funding rounds were kept.', 'rotary-grants' ); ?></p></div><?php endif; ?>
+        <?php if ( $notice === 'went_live' ) : ?><div class="notice notice-success inline"><p><?php esc_html_e( 'The site is now marked as live.', 'rotary-grants' ); ?></p></div><?php endif; ?>
+        <?php if ( $test_error !== '' ) : ?><div class="notice notice-error inline"><p><?php echo esc_html( $test_error ); ?></p></div><?php endif; ?>
+        <?php if ( $is_live ) : ?>
+            <p><strong><?php esc_html_e( 'Live.', 'rotary-grants' ); ?></strong> <?php esc_html_e( 'Records are kept permanently as the club\'s record; personal details are anonymised under Privacy & Retention. Test data can no longer be deleted.', 'rotary-grants' ); ?></p>
+        <?php else : ?>
+            <p><strong><?php esc_html_e( 'Testing.', 'rotary-grants' ); ?></strong> <?php esc_html_e( 'While you are testing, you can delete everything that has been submitted and start clean. When the club starts taking real applications, mark the site as live — after that nothing can be deleted from here.', 'rotary-grants' ); ?></p>
+            <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="grants-danger-box">
+                <input type="hidden" name="action" value="grants_test_reset">
+                <?php wp_nonce_field( $test_nonce[0], $test_nonce[1] ); ?>
+                <h3><?php esc_html_e( 'Delete all test data', 'rotary-grants' ); ?></h3>
+                <p><?php echo esc_html( sprintf(
+                    /* translators: 1: applications, 2: organisations, 3: awards, 4: payments */
+                    __( 'This permanently deletes %1$d application(s), %2$d organisation(s), %3$d award(s) and %4$d payment record(s), with every review, decision, note, conflict declaration, email-log entry and contact. Settings, funding rounds and the audit log are kept.', 'rotary-grants' ),
+                    $test_counts['applications'] ?? 0, $test_counts['organisations'] ?? 0, $test_counts['awards'] ?? 0, $test_counts['payments'] ?? 0
+                ) ); ?></p>
+                <p><label for="grants-test-confirm"><?php echo esc_html( sprintf( /* translators: %s: confirmation phrase */ __( 'To confirm, type %s', 'rotary-grants' ), $test_phrase ) ); ?></label><br>
+                    <input type="text" id="grants-test-confirm" name="confirmation" class="regular-text" autocomplete="off"></p>
+                <p><button type="submit" class="button button-link-delete"><?php esc_html_e( 'Delete all test data', 'rotary-grants' ); ?></button></p>
+            </form>
+            <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+                <input type="hidden" name="action" value="grants_go_live">
+                <?php wp_nonce_field( $test_nonce[0], $test_nonce[1] ); ?>
+                <h3><?php esc_html_e( 'Go live', 'rotary-grants' ); ?></h3>
+                <p><label><input type="checkbox" name="confirm_live" value="1"> <?php esc_html_e( 'Testing is finished and the club is ready to take real applications. I understand test data can no longer be deleted after this.', 'rotary-grants' ); ?></label></p>
+                <p><button type="submit" class="button button-primary"><?php esc_html_e( 'Mark the site as live', 'rotary-grants' ); ?></button></p>
+            </form>
+        <?php endif; ?>
+    <?php endif; ?>
 </div>

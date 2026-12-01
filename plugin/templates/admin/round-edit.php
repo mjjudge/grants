@@ -19,6 +19,8 @@
  *   $transitions  string[]              Statuses this round may move to.
  *   $read_only    bool                  True for archived rounds.
  *   $timezone     string                Site timezone name, for field descriptions.
+ *   $closing_time string                "HH:MM" rounds close at on their closing date (Settings).
+ *   $settings_url string                Rotary Grants Settings URL ('' if the user may not manage settings).
  *   $fixed_offset bool                  True if the site timezone is a fixed UTC offset
  *                                       (no summer time) rather than a named city.
  *   $general_url  string                Settings → General URL (where the timezone is set).
@@ -52,10 +54,9 @@ $descriptions = [
     'label'                   => __( 'How the round is shown to staff and applicants, e.g. "Tree of Light 2026".', 'rotary-grants' ),
     'fund_name'               => __( 'Which fund this round distributes, e.g. "Tree of Light". Only one round per fund can be open at a time.', 'rotary-grants' ),
     'accounting_period_label' => __( 'Optional, e.g. "2026–27". Payments are still reported by their actual date.', 'rotary-grants' ),
-    /* translators: %s: timezone name */
-    'opens_at'                => sprintf( __( 'Site time (%s). Applications are accepted from this moment.', 'rotary-grants' ), $timezone ),
-    /* translators: %s: timezone name */
-    'closes_at'               => sprintf( __( 'Site time (%s). Applications are refused from this moment — a form left open in a browser cannot submit after it.', 'rotary-grants' ), $timezone ),
+    'opens_at'                => __( 'Applications are accepted from the start of this day (00:00).', 'rotary-grants' ),
+    /* translators: %s: closing time such as 17:00 */
+    'closes_at'               => sprintf( __( 'Applications close at %s on this day (set in Settings) — a form left open in a browser cannot submit after it.', 'rotary-grants' ), $closing_time ),
     'budget'                  => __( 'Total available to award in this round. Whole pounds or pounds and pence, e.g. 10000 or 10,000.00.', 'rotary-grants' ),
     'cap'                     => __( 'Optional. Leave empty unless the committee has agreed a maximum single award.', 'rotary-grants' ),
     'intro_text'              => __( 'Optional opening paragraph shown on the application page.', 'rotary-grants' ),
@@ -64,7 +65,10 @@ $descriptions = [
     'publicity_text'          => __( 'Optional — leave empty if this fund asks no publicity undertaking. If set, applicants must tick to acknowledge it.', 'rotary-grants' ),
     'presentation_text'       => __( 'Optional — e.g. that a representative may be asked to say a few words when collecting the donation. If set, applicants must tick to acknowledge it.', 'rotary-grants' ),
 ];
-$required = [ 'label', 'fund_name', 'campaign_year' ];
+$required      = [ 'label', 'fund_name', 'campaign_year' ];
+// Not needed to save a draft, but needed before the round can open (RoundService::open_blockers()).
+$required_open = [ 'opens_at', 'closes_at', 'budget', 'eligibility_text', 'exclusions_text' ];
+$star          = static fn( string $field ): string => in_array( $field, $required, true ) || in_array( $field, $required_open, true ) ? ' <span class="grants-required" aria-hidden="true">*</span>' : '';
 
 $field_error = static function ( string $field ) use ( $errors ): string {
     return (string) ( $errors[ $field ] ?? '' );
@@ -206,12 +210,19 @@ $notice_text = [
             <?php endif; ?>
 
             <?php if ( $blockers && in_array( RoundStatus::OPEN, $transitions, true ) ) : ?>
-                <p><?php esc_html_e( 'Before this round can open:', 'rotary-grants' ); ?></p>
-                <ul class="grants-blockers">
-                    <?php foreach ( $blockers as $blocker ) : ?>
-                        <li><?php echo esc_html( $blocker ); ?></li>
-                    <?php endforeach; ?>
-                </ul>
+                <div class="notice notice-warning inline grants-open-checklist">
+                    <p><strong><?php esc_html_e( 'Still needed before this round can open:', 'rotary-grants' ); ?></strong></p>
+                    <ul class="grants-blockers">
+                        <?php foreach ( $blockers as $blocker ) : ?>
+                            <li><?php echo esc_html( $blocker ); ?></li>
+                        <?php endforeach; ?>
+                    </ul>
+                    <?php if ( $settings_url !== '' ) : ?>
+                        <p><a href="<?php echo esc_url( $settings_url ); ?>"><?php esc_html_e( 'Open Rotary Grants Settings', 'rotary-grants' ); ?></a></p>
+                    <?php endif; ?>
+                </div>
+            <?php elseif ( in_array( RoundStatus::OPEN, $transitions, true ) ) : ?>
+                <div class="notice notice-success inline"><p><strong><?php esc_html_e( 'Ready to open.', 'rotary-grants' ); ?></strong> <?php esc_html_e( 'Everything needed is in place — use the Open round button below when you are ready.', 'rotary-grants' ); ?></p></div>
             <?php endif; ?>
 
             <?php if ( $warnings ) : ?>
@@ -239,6 +250,12 @@ $notice_text = [
         </div>
     <?php endif; ?>
 
+    <?php if ( ! $round ) : ?>
+        <div class="notice notice-info inline"><p>
+            <?php esc_html_e( 'Start by creating a draft: only the label, fund name and year are needed. Once it is saved, this screen lists anything still needed before the round can open.', 'rotary-grants' ); ?>
+        </p></div>
+    <?php endif; ?>
+
     <?php if ( $read_only ) : ?>
         <div class="notice notice-info inline"><p><?php esc_html_e( 'This round is archived and can no longer be edited.', 'rotary-grants' ); ?></p></div>
     <?php endif; ?>
@@ -249,11 +266,15 @@ $notice_text = [
         <input type="hidden" name="row_version" value="<?php echo esc_attr( (string) ( $round->row_version ?? 0 ) ); ?>">
         <?php wp_nonce_field( $save_nonce[0], $save_nonce[1] ); ?>
 
+        <?php if ( ! $read_only ) : ?>
+            <p class="description"><span class="grants-required" aria-hidden="true">*</span> <?php esc_html_e( 'Needed before the round can open. Only the label, fund name and year are needed to save — you can save a draft with the rest blank and come back to it.', 'rotary-grants' ); ?></p>
+        <?php endif; ?>
+
         <h2><?php esc_html_e( 'Round details', 'rotary-grants' ); ?></h2>
         <table class="form-table" role="presentation">
             <?php foreach ( [ 'label', 'fund_name', 'campaign_year', 'accounting_period_label' ] as $field ) : ?>
                 <tr>
-                    <th scope="row"><label for="grants-<?php echo esc_attr( $field ); ?>"><?php echo esc_html( $field_labels[ $field ] ); ?><?php echo in_array( $field, $required, true ) ? ' <span class="grants-required" aria-hidden="true">*</span>' : ''; ?></label></th>
+                    <th scope="row"><label for="grants-<?php echo esc_attr( $field ); ?>"><?php echo esc_html( $field_labels[ $field ] ); ?><?php echo $star( $field ); // phpcs:ignore WordPress.Security.EscapeOutput -- fixed markup ?></label></th>
                     <td>
                         <input type="<?php echo $field === 'campaign_year' ? 'number' : 'text'; ?>" class="<?php echo $field === 'campaign_year' ? 'small-text' : 'regular-text'; ?>"
                                value="<?php echo esc_attr( $values[ $field ] ?? '' ); ?>"<?php echo $attrs( $field ); // phpcs:ignore WordPress.Security.EscapeOutput -- built from escaped parts ?>>
@@ -267,9 +288,9 @@ $notice_text = [
         <table class="form-table" role="presentation">
             <?php foreach ( [ 'opens_at', 'closes_at' ] as $field ) : ?>
                 <tr>
-                    <th scope="row"><label for="grants-<?php echo esc_attr( $field ); ?>"><?php echo esc_html( $field_labels[ $field ] ); ?></label></th>
+                    <th scope="row"><label for="grants-<?php echo esc_attr( $field ); ?>"><?php echo esc_html( $field_labels[ $field ] ); ?><?php echo $star( $field ); // phpcs:ignore WordPress.Security.EscapeOutput -- fixed markup ?></label></th>
                     <td>
-                        <input type="datetime-local" value="<?php echo esc_attr( $values[ $field ] ?? '' ); ?>"<?php echo $attrs( $field ); // phpcs:ignore WordPress.Security.EscapeOutput ?>>
+                        <input type="date" value="<?php echo esc_attr( $values[ $field ] ?? '' ); ?>"<?php echo $attrs( $field ); // phpcs:ignore WordPress.Security.EscapeOutput ?>>
                         <?php $help( $field ); ?>
                     </td>
                 </tr>
@@ -280,7 +301,7 @@ $notice_text = [
         <table class="form-table" role="presentation">
             <?php foreach ( [ 'budget', 'cap' ] as $field ) : ?>
                 <tr>
-                    <th scope="row"><label for="grants-<?php echo esc_attr( $field ); ?>"><?php echo esc_html( $field_labels[ $field ] ); ?></label></th>
+                    <th scope="row"><label for="grants-<?php echo esc_attr( $field ); ?>"><?php echo esc_html( $field_labels[ $field ] ); ?><?php echo $star( $field ); // phpcs:ignore WordPress.Security.EscapeOutput -- fixed markup ?></label></th>
                     <td>
                         £ <input type="text" inputmode="decimal" class="regular-text grants-money" value="<?php echo esc_attr( $values[ $field ] ?? '' ); ?>"<?php echo $attrs( $field ); // phpcs:ignore WordPress.Security.EscapeOutput ?>>
                         <?php $help( $field ); ?>
@@ -294,7 +315,7 @@ $notice_text = [
         <table class="form-table" role="presentation">
             <?php foreach ( [ 'intro_text', 'eligibility_text', 'exclusions_text', 'publicity_text', 'presentation_text' ] as $field ) : ?>
                 <tr>
-                    <th scope="row"><label for="grants-<?php echo esc_attr( $field ); ?>"><?php echo esc_html( $field_labels[ $field ] ); ?></label></th>
+                    <th scope="row"><label for="grants-<?php echo esc_attr( $field ); ?>"><?php echo esc_html( $field_labels[ $field ] ); ?><?php echo $star( $field ); // phpcs:ignore WordPress.Security.EscapeOutput -- fixed markup ?></label></th>
                     <td>
                         <textarea rows="6" class="large-text"<?php echo $attrs( $field ); // phpcs:ignore WordPress.Security.EscapeOutput ?>><?php echo esc_textarea( $values[ $field ] ?? '' ); ?></textarea>
                         <?php $help( $field ); ?>

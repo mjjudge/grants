@@ -5,6 +5,7 @@
  *
  * Available variables:
  *   $application      object       Hydrated application.
+ *   $reviews          object[]     Current reviews, from committee-panel.php (for the recommendations summary).
  *   $can_decide       bool         grants_decide.
  *   $award            object|null  The application's award (any status).
  *   $award_conditions object[]     Award conditions (->fulfilled_by_name).
@@ -33,6 +34,18 @@ $fmt      = static fn( ?int $p ): string => $p === null ? '—' : Money::format_
 $date_fmt = static fn( ?string $d ): string => $d ? wp_date( get_option( 'date_format' ), strtotime( $d . ' 12:00:00' ) ) : '—';
 ?>
 <h3 id="grants-decision"><?php esc_html_e( 'Decision', 'rotary-grants' ); ?></h3>
+
+<p><strong><?php esc_html_e( 'Reviewers\' recommendations:', 'rotary-grants' ); ?></strong> <?php echo esc_html( \Rotary\Grants\Services\ReviewService::summary( $reviews ) ); ?></p>
+<?php if ( $can_decide && ApplicationStatus::is_open( $application->status ) ) : ?>
+    <p class="description"><?php esc_html_e( 'Reviews are advice to the committee — they are not votes, and they do not decide anything on their own. Whoever records the decision does so on the committee\'s behalf, so record what the committee agreed, including any amount different from what reviewers suggested.', 'rotary-grants' ); ?></p>
+<?php endif; ?>
+<?php if ( ! $application->organisation_id && ApplicationStatus::is_open( $application->status ) ) : ?>
+    <div class="notice notice-warning inline"><p>
+        <strong><?php esc_html_e( 'Not yet linked to an organisation record.', 'rotary-grants' ); ?></strong>
+        <?php esc_html_e( 'An award is made to an organisation, so link this application to one before approving it. Declining or deferring does not need it.', 'rotary-grants' ); ?>
+        <a href="#grants-organisation"><?php esc_html_e( 'Link it in the Organisation section', 'rotary-grants' ); ?></a>
+    </p></div>
+<?php endif; ?>
 
 <?php if ( $budget ) : ?>
     <table class="widefat grants-budget-box"><tbody><tr>
