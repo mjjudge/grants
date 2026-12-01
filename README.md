@@ -2,7 +2,7 @@
 
 **Owner:** Rotary in the Vale  
 **Repository:** not yet published  
-**Version:** 0.12.0 (G11a committee page — see "Current status" below)  
+**Version:** 0.12.1 (dashboard fix after G11a — see "Current status" below)  
 **Requires:** WordPress 6.0+, PHP 8.2+ (provisional — see `docs/ARCHITECTURE.md`)  
 **Hosted on:** SiteGround shared hosting (same account as the sibling plugins below)
 
@@ -31,7 +31,7 @@ It shares no code, database table, or credential with any of them — see
 
 ## Current status
 
-**G01–G09, G11 and G11a done — 0.12.0** (G10 deferred). The plugin activates, creates its tables, grants
+**G01–G09, G11 and G11a done — 0.12.1** (G10 deferred). The plugin activates, creates its tables, grants
 the `grants_*` capabilities to Administrator only (never Editor), and provides:
 
 - **Public application form** — put
@@ -188,3 +188,4 @@ cycle is required on the live site to run it** — see `CLAUDE.md` and
 | 0.10.0 | G09 reports and exports: round overview, committee list (tallies hidden where you declared a conflict), awards & payments by round, payments by reporting year (new Settings → Reports start-month, default calendar year), future-round contacts (current, un-withdrawn opt-ins only); formula-safe typed CSV exports per capability, audited; organisation page shows awarded/paid. **Generic defaults:** email sender now defaults to the site name / WordPress sender — enter the club's sender in Settings. No migration. |
 | 0.11.0 | G11 privacy and retention: retention periods in Settings (suggested 24/84/36/12 months, trustee-confirmation box), Privacy & Retention screen with dry run and Apply (anonymise personal details and free text; awards, payments and decisions kept), WordPress personal-data exporter and eraser (open applications kept, shared addresses flagged), daily removal of expired submission keys, round-opening warning until periods confirmed, data-keeping `uninstall.php`, privacy-policy text. **Contains a migration — deactivate/reactivate required when upgrading.** |
 | 0.12.0 | G11a committee page: `[rotary_grants_committee]` website page (chosen in Settings) where reviewers and decision makers sign in, see their rounds and what needs attention, declare conflicts (singly or per round), review, add notes and record decisions (incl. over-budget confirmation and funding note, conditions, reopen); posts through the same handlers and services as admin; review-only users redirected from WordPress admin (profile excepted) with no admin bar; page never cached or indexed. No migration. |
+| 0.12.1 | Dashboard: replaced the out-of-date placeholder ("nothing can be submitted yet") with a "what needs attention" page: Finish setup (only while Settings are incomplete), current funding rounds with status, closing time and application count, applications to deal with (New / Under review / Waiting for the applicant, linking to the filtered list), and awards to pay (Unpaid / Part paid / still to pay). Fixed the Dashboard rendering twice (duplicate menu callback). No migration. |

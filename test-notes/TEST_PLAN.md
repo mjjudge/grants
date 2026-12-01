@@ -44,6 +44,24 @@ For a quick smoke test after a patch deployment, run only the sections marked
 - [ ] `grants-admin.css` loads on Rotary Grants pages only (view source on a
       Tree of Light page: not present)
 
+### 1a-ii. Dashboard ("what needs attention")
+
+- [ ] Dashboard content appears **once** (not repeated below itself)
+- [ ] With Settings incomplete: "Finish setup" lists help email / recipients /
+      privacy link with "Not set" against each missing one; once all three are
+      set it disappears and a one-line "Setup complete" shows at the bottom
+- [ ] Empty site: "No funding round is open", "No applications yet", "No
+      awards approved yet" (not "every application has a decision")
+- [ ] With an open round: it appears with "Open — accepting applications",
+      its closing time in site time, and an application count linking to the
+      Applications list filtered to that round
+- [ ] New / Under review / Waiting for the applicant counts match the
+      Applications list filtered by each status (duplicates not counted);
+      each count links to that filtered list
+- [ ] After approving an award: Unpaid 1, "Still to pay" = award amount;
+      record a part payment → Part paid 1, "Still to pay" reduced by exactly
+      that amount; pay the rest → "Every approved award has been paid in full"
+
 ### 1b. Capabilities and access
 
 - [ ] Users → Roles (or a role-inspection plugin): Administrator holds all

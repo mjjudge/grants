@@ -27,7 +27,7 @@ class Menu {
             31
         );
 
-        add_submenu_page( 'grants-dashboard', __( 'Rotary Grants', 'rotary-grants' ),          __( 'Dashboard', 'rotary-grants' ),      'grants_access',        'grants-dashboard',  [ new DashboardPage(), 'render' ] );
+        add_submenu_page( 'grants-dashboard', __( 'Rotary Grants', 'rotary-grants' ),          __( 'Dashboard', 'rotary-grants' ),      'grants_access',        'grants-dashboard' ); // Same slug as the parent: add_menu_page's callback renders it — a callback here would render it twice.
         add_submenu_page( 'grants-dashboard', __( 'Applications', 'rotary-grants' ),           __( 'Applications', 'rotary-grants' ),   'grants_access',        'grants-applications', [ new ApplicationListPage(), 'render' ] );
         add_submenu_page( 'grants-dashboard', __( 'Awards', 'rotary-grants' ),                 __( 'Awards', 'rotary-grants' ),         'grants_access',        'grants-awards',    [ new AwardsPage(), 'render' ] );
         add_submenu_page( 'grants-dashboard', __( 'Payments', 'rotary-grants' ),               __( 'Payments', 'rotary-grants' ),       'grants_access',        'grants-payments',  [ new PaymentsPage(), 'render' ] );
