@@ -10,6 +10,7 @@ use Rotary\Grants\Services\AwardService;
 use Rotary\Grants\Services\BudgetService;
 use Rotary\Grants\Services\ConflictService;
 use Rotary\Grants\Services\DecisionService;
+use Rotary\Grants\Services\OrganisationService;
 use Rotary\Grants\Services\PaymentService;
 use Rotary\Grants\Services\ReviewService;
 use Rotary\Grants\Services\RoundService;
@@ -41,7 +42,7 @@ class CommitteePortal {
     public const SHORTCODE = 'rotary_grants_committee';
 
     /** Grants capabilities a "portal-only" user may hold. */
-    private const PORTAL_CAPS = [ 'grants_access', 'grants_review', 'grants_decide' ];
+    private const PORTAL_CAPS = [ 'grants_access', 'grants_review', 'grants_decide', 'grants_pay' ];
 
     private static ?string $url = null;
 
@@ -70,13 +71,13 @@ class CommitteePortal {
         return self::$url = $id ? (string) get_permalink( $id ) : '';
     }
 
-    /** True for a user whose only grants roles are access/review/decide and who can't edit content. */
+    /** True for a user whose only grants roles are access/review/decide/pay and who can't edit content. */
     public static function is_portal_only( ?\WP_User $user = null ): bool {
         $user = $user ?? wp_get_current_user();
         if ( ! $user || ! $user->exists() || $user->has_cap( 'edit_posts' ) || $user->has_cap( 'manage_options' ) ) {
             return false;
         }
-        if ( ! $user->has_cap( 'grants_review' ) && ! $user->has_cap( 'grants_decide' ) ) {
+        if ( ! $user->has_cap( 'grants_review' ) && ! $user->has_cap( 'grants_decide' ) && ! $user->has_cap( 'grants_pay' ) ) {
             return false;
         }
         foreach ( \Rotary\Grants\Core\Roles::ALL_CAPS as $cap ) {
@@ -143,7 +144,8 @@ class CommitteePortal {
         if ( ! is_user_logged_in() ) {
             return $this->template( 'login', [ 'login_form' => wp_login_form( [ 'echo' => false, 'redirect' => $base ] ), 'lost_url' => wp_lostpassword_url( $base ) ] );
         }
-        if ( ! ConflictService::is_committee() || ! current_user_can( 'grants_access' ) ) {
+        // The committee, plus whoever records payments (the treasurer may not be a reviewer).
+        if ( ( ! ConflictService::is_committee() && ! current_user_can( 'grants_pay' ) ) || ! current_user_can( 'grants_access' ) ) {
             return $this->template( 'denied', [ 'logout_url' => wp_logout_url( $base ) ] );
         }
 
@@ -156,13 +158,16 @@ class CommitteePortal {
             'notice'       => sanitize_key( $_GET['grants_notice'] ?? '' ),
             'nonce_action' => CommitteeActions::NONCE_ACTION,
             'nonce_field'  => CommitteeActions::NONCE_FIELD,
+            'is_committee' => ConflictService::is_committee(),
+            'can_pay'      => current_user_can( 'grants_pay' ),
         ];
         $view = sanitize_key( $_GET['view'] ?? 'home' );
 
         return match ( $view ) {
-            'round'       => $this->round_view( $common ),
-            'declare'     => $this->declare_view( $common ),
-            'application' => $this->application_view( $common ),
+            'round'       => $common['is_committee'] ? $this->round_view( $common ) : $this->home_view( $common ),
+            'declare'     => $common['is_committee'] ? $this->declare_view( $common ) : $this->home_view( $common ),
+            'application' => $common['is_committee'] ? $this->application_view( $common ) : $this->home_view( $common ),
+            'pay'         => $this->pay_view( $common ),
             default       => $this->home_view( $common ),
         };
     }
@@ -191,7 +196,74 @@ class CommitteePortal {
                 'open'       => count( array_filter( $apps, static fn( $a ) => ApplicationStatus::is_open( $a->status ) ) ),
             ];
         }
-        return $this->template( 'home', $c + [ 'rounds' => $rows ] );
+        if ( ! $c['is_committee'] ) {
+            $rows = []; // Treasurer only: payments, not reviewing.
+        }
+        return $this->template( 'home', $c + [ 'rounds' => $rows, 'to_pay' => $c['can_pay'] ? self::payments_due() : [] ] );
+    }
+
+    /**
+     * Approved awards with money still to pay, oldest approval first.
+     *
+     * @return list<array{award: object, name: string, round: string, totals: array, open_conditions: int}>
+     */
+    private static function payments_due(): array {
+        $awards   = new AwardService();
+        $payments = new PaymentService();
+        $orgs     = new OrganisationService();
+        $rounds   = new RoundService();
+        $apps     = new ApplicationService();
+        $out      = [];
+        foreach ( $awards->list( null, AwardService::APPROVED ) as $award ) {
+            $totals = $payments->totals( $award );
+            if ( $totals['outstanding'] === null || $totals['outstanding'] <= 0 ) {
+                continue;
+            }
+            $out[] = [
+                'award'           => $award,
+                'name'            => self::payee_name( $award, $orgs, $apps ),
+                'round'           => ( $r = $rounds->find( (int) $award->round_id ) ) ? $r->fund_name . ' — ' . $r->label : '',
+                'totals'          => $totals,
+                'open_conditions' => $awards->open_pre_payment_conditions( (int) $award->id ),
+            ];
+        }
+        usort( $out, static fn( $a, $b ) => strcmp( (string) $a['award']->approved_on, (string) $b['award']->approved_on ) );
+        return $out;
+    }
+
+    private static function payee_name( object $award, OrganisationService $orgs, ApplicationService $apps ): string {
+        $org = $award->organisation_id ? $orgs->find( (int) $award->organisation_id ) : null;
+        if ( $org ) {
+            return (string) $org->name;
+        }
+        $app = $award->application_id ? $apps->find( (int) $award->application_id ) : null;
+        return $app ? (string) $app->organisation_name : '';
+    }
+
+    /** One award: what's owed, what's been paid, and the "I've paid it" form. @param array<string,mixed> $c */
+    private function pay_view( array $c ): string {
+        $awards = new AwardService();
+        $award  = $awards->find( absint( $_GET['award'] ?? 0 ) );
+        if ( ! $award || ! $c['can_pay'] ) {
+            return $this->home_view( $c );
+        }
+        $payments = new PaymentService();
+        $round    = ( new RoundService() )->find( (int) $award->round_id );
+        $app      = $award->application_id ? ( new ApplicationService() )->find( (int) $award->application_id ) : null;
+        [ $error, $values ] = \Rotary\Grants\Admin\PortalPaymentActions::take_state( (int) $award->id );
+        return $this->template( 'pay', $c + [
+            'award'       => $award,
+            'payee'       => self::payee_name( $award, new OrganisationService(), new ApplicationService() ),
+            'round'       => $round,
+            'app'         => $app,
+            'totals'      => $payments->totals( $award ),
+            'ledger'      => $payments->ledger( (int) $award->id ),
+            'conditions'  => array_values( array_filter( $awards->conditions( (int) $award->id ), static fn( $x ) => (int) $x->before_payment && ! $x->fulfilled_at ) ),
+            'methods'     => PaymentService::methods(),
+            'error'       => $error,
+            'values'      => $values,
+            'command_key' => (string) ( $values['command_key'] ?? '' ) ?: bin2hex( random_bytes( 32 ) ),
+        ] );
     }
 
     /** @param array<string,mixed> $c */
@@ -282,6 +354,7 @@ class CommitteePortal {
             'checks'           => ReviewService::checks(),
             'can_review'       => ReviewService::can_review() && ApplicationStatus::is_open( $app->status ),
             'can_decide'       => current_user_can( 'grants_decide' ),
+            'pay_url'          => $award && current_user_can( 'grants_pay' ) ? add_query_arg( [ 'view' => 'pay', 'award' => $award->id ], $c['base'] ) : '',
             'award'            => $award,
             'award_conditions' => $award ? ( new AwardService() )->conditions( $award->id ) : [],
             'award_paid'       => $award ? ( new PaymentService() )->net_paid( $award->id ) : 0,

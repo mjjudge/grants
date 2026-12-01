@@ -30,6 +30,7 @@ class Plugin {
             ( new \Rotary\Grants\Admin\OrganisationPage() )->register();
             ( new \Rotary\Grants\Admin\CommitteeActions() )->register();
             ( new \Rotary\Grants\Admin\PaymentsPage() )->register();
+            ( new \Rotary\Grants\Admin\PortalPaymentActions() )->register();
             ( new \Rotary\Grants\Admin\ReportsPage() )->register();
             ( new \Rotary\Grants\Admin\PrivacyPage() )->register();
             ( new \Rotary\Grants\Admin\UserAccessSection() )->register();

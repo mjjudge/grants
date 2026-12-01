@@ -2,7 +2,7 @@
 
 **Owner:** Rotary in the Vale  
 **Repository:** https://github.com/mjjudge/grants (public)  
-**Version:** 0.14.0 (organisations added from the form; "not everyone sees this" markers — see "Current status" below)  
+**Version:** 0.15.0 (treasurer records payments on the committee page — see "Current status" below)  
 **Requires:** WordPress 6.0+, PHP 8.2+ (provisional — see `docs/ARCHITECTURE.md`)  
 **Hosted on:** SiteGround shared hosting (same account as the sibling plugins below)
 
@@ -31,7 +31,7 @@ It shares no code, database table, or credential with any of them — see
 
 ## Current status
 
-**G01–G09, G11 and G11a done — 0.14.0** (G10 deferred). The plugin activates, creates its tables, grants
+**G01–G09, G11 and G11a done — 0.15.0** (G10 deferred). The plugin activates, creates its tables, grants
 the `grants_*` capabilities to Administrator only (never Editor), and provides:
 
 - **Public application form** — put
@@ -191,3 +191,4 @@ cycle is required on the live site to run it** — see `CLAUDE.md` and
 | 0.12.1 | Dashboard: replaced the out-of-date placeholder ("nothing can be submitted yet") with a "what needs attention" page: Finish setup (only while Settings are incomplete), current funding rounds with status, closing time and application count, applications to deal with (New / Under review / Waiting for the applicant, linking to the filtered list), and awards to pay (Unpaid / Part paid / still to pay). Fixed the Dashboard rendering twice (duplicate menu callback). No migration. |
 | 0.13.0 | Demo feedback: **testing mode** with Settings → Testing and go-live (administrators can delete all test data after typing a confirmation; settings, rounds and audit log kept; "Mark the site as live" switches it off permanently; Dashboard banner until then); rounds set by **date only** (open 00:00, close at Settings → "Rounds close at", default 17:00); fields needed before a round can open marked * on the round and Settings screens, with a prominent "Still needed / Ready to open" box; committee page shows each **review check under the answer it relates to**, other reviewers' findings alongside, a roll-up of recommendations, an explanation that reviews are advisory, and a warning (plus link buttons for organisation managers) when an application isn't linked to an organisation before approval — same roll-up and warning in admin; application form: "If you have any questions, please contact …", amount hint "enter a number only, the most we can award is £1,000", optional links to governing document and charter (form version 2). No migration. |
 | 0.14.0 | **Organisations added from the application form** (DEC-021): on submission an application is linked to an existing organisation when exactly one has the same charity number; otherwise the organisation is added as **"New — to be checked"** (pending) and linked. Approving the grant confirms it; staff can also confirm it, or choose "Same organisation as …" (committee page or admin) to merge it into an existing record. Organisations list shows a count and filter of new ones. **"Not everyone sees this" markers** on sections shown only to people with a particular permission (record decisions, manage organisations, record payments), naming who currently has it. No migration (new `pending` value in the existing organisation `status` column). |
+| 0.15.0 | **Treasurer records payments on the committee page** (DEC-022): a "Payments to make" list at the top of the committee page for anyone who can record payments (organisation, still to pay, Ready to pay / Part paid / waiting for conditions); a plain-language payment page per award (approved / paid so far / still to pay; amount pre-filled; date; bank transfer / cheque / another way; optional reference; one button), with a "Made a mistake?" correction that adds a reversal rather than deleting. Same PaymentService rules as the back office (conditions, outstanding limit, no double-recording). Someone whose only grants permissions are access + record payments can now use the committee page and is kept there (portal-only). No migration. |

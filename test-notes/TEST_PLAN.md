@@ -640,6 +640,26 @@ Committee page; accounts: a reviewer (only `grants_review`), a decision maker
 - [ ] As an ordinary committee member (review only): none of those sections
       or notes appear
 
+## Section 11d — Treasurer payments on the committee page (0.15.0) **[SMOKE]**
+- [ ] Give a test user only "Access" + "Record and reverse payments": they
+      can sign in to the committee page, land there (not the back office), and
+      see only "Payments to make" — no rounds or applications
+- [ ] An approved award with a "before payment" condition shows "Not yet —
+      waiting for conditions"; its page says "Please don't pay yet" and has no
+      form; once the coordinator ticks the condition it shows "Ready to pay"
+- [ ] Record a part payment (amount pre-filled; change it) → "Payment
+      recorded — thank you. Still to pay …"; list shows "Part paid"
+- [ ] Press the button twice quickly / reload after posting → recorded once
+- [ ] More than still to pay, or "Another way" with no description → clear
+      message, typed values kept
+- [ ] "Made a mistake with this payment?" → correction added below the
+      payment; figures update; nothing deleted
+- [ ] Pay the rest → "paid in full"; award leaves the list
+- [ ] Back office Awards → that award shows the same ledger
+- [ ] A reviewer without the payment permission sees no "Payments to make"
+      and can't open `?view=pay&award=N`
+- [ ] On a phone: payment page readable, buttons easy to press
+
 ## Section 12 — Pre-launch final checks (G12) **[SMOKE]**
 
 - [ ] Full acceptance-test pass against `docs/06-acceptance-tests.md`

@@ -10,6 +10,7 @@
  *   $notes object[] (committee record, sent requests only; [] unless clear),
  *   $can_review bool, $can_decide bool,
  *   $award object|null, $award_conditions object[], $award_paid int,
+ *   $pay_url string  this award's payment page on the committee page ('' unless the user can record payments),
  *   $decision_history object[] ([] unless clear), $budget array|null,
  *   $decision_state array|null  {input, code, data} after a refused decision,
  *   $error string  message from the last action,
@@ -304,6 +305,9 @@ $sections = [
             <p class="grants-portal__award"><strong><?php echo esc_html( sprintf( /* translators: 1: amount, 2: status */ __( 'Award: %1$s (%2$s)', 'rotary-grants' ), $fmt( $award->approved_pence ), AwardService::status_label( $award->status ) ) ); ?></strong>
                 <?php if ( $award_paid ) : ?> · <?php echo esc_html( sprintf( /* translators: %s: amount */ __( '%s paid', 'rotary-grants' ), Money::format_gbp( $award_paid ) ) ); ?><?php endif; ?>
                 <?php if ( $award->over_budget_pence > 0 ) : ?><br><?php echo esc_html( sprintf( /* translators: 1: amount, 2: note */ __( '%1$s beyond the round budget — funded from: %2$s', 'rotary-grants' ), Money::format_gbp( $award->over_budget_pence ), (string) $award->funding_note ) ); ?><?php endif; ?></p>
+            <?php if ( $pay_url !== '' && $award->status === AwardService::APPROVED ) : ?>
+                <p><a class="grants-portal__button grants-portal__button--primary" href="<?php echo esc_url( $pay_url ); ?>"><?php esc_html_e( 'Payments for this grant', 'rotary-grants' ); ?></a></p>
+            <?php endif; ?>
             <?php if ( $award_conditions ) : ?><ul><?php foreach ( $award_conditions as $c ) : ?><li><?php echo esc_html( $c->condition_text . ( $c->fulfilled_at ? ' — ' . __( 'met', 'rotary-grants' ) : ( (int) $c->before_payment ? ' — ' . __( 'to be met before payment', 'rotary-grants' ) : '' ) ) ); ?></li><?php endforeach; ?></ul><?php endif; ?>
         <?php endif; ?>
         <?php foreach ( $decision_history as $d ) : ?>

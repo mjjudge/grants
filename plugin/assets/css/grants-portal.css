@@ -58,3 +58,17 @@
 .grants-portal__visibility { margin: .5rem 0 1rem; padding: .4rem .75rem; border-left: 3px solid #8c5fbf; background: #f6f2fb; color: #3c2a52; font-size: .9em; }
 .grants-portal__new-org { border: 1px solid #dba617; background: #fffdf5; padding: .75rem 1rem; margin: 0 0 1rem; }
 .grants-portal__new-org form { margin: .5rem 0; }
+/* 0.15.0 — treasurer: payments from the committee page. */
+.grants-portal__pay-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .75rem; margin: 1rem 0; }
+.grants-portal__pay-figures > div { border: 1px solid #dcdcde; border-radius: 6px; padding: .75rem 1rem; background: #fff; }
+.grants-portal__pay-figures span { display: block; color: #50575e; font-size: .9em; }
+.grants-portal__pay-figures strong { font-size: 1.5em; }
+.grants-portal__pay-figures .is-owed { border: 2px solid #2271b1; }
+.grants-portal__pay-form { border: 2px solid #2271b1; }
+.grants-portal__steps li { margin-bottom: .35rem; }
+.grants-portal__choice--big { padding: .35rem 0; font-size: 1.05em; }
+.grants-portal__choice--big input { transform: scale(1.3); margin-right: .5rem; }
+.grants-portal__button--big { padding: .75rem 1.5rem; font-size: 1.1rem; }
+.grants-portal__correct { margin-top: .5rem; }
+.grants-portal__correct summary { cursor: pointer; color: #2271b1; }
+.grants-portal__to-pay { border: 2px solid #2271b1; }
