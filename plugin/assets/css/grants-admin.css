@@ -244,3 +244,8 @@
 /* 0.13.0 — Settings → Testing and go-live; round "still needed" checklist. */
 .grants-admin .grants-danger-box { border: 1px solid #d63638; background: #fcf0f1; padding: 0 1rem .5rem; margin: 1rem 0 1.5rem; max-width: 50rem; }
 .grants-admin .grants-open-checklist ul { list-style: disc; margin-left: 1.5rem; }
+
+/* 0.14.0 — "not everyone sees this" markers and new (pending) organisations. */
+.grants-visibility { margin: .5em 0 1em; padding: .4em .75em; border-left: 3px solid #8c5fbf; background: #f6f2fb; color: #3c2a52; font-size: 13px; }
+.grants-tag { display: inline-block; padding: 0 .5em; border-radius: 3px; font-size: 12px; line-height: 1.8; }
+.grants-tag--new { background: #fcf9e8; color: #996800; border: 1px solid #dba617; }

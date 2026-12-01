@@ -20,7 +20,7 @@ defined( 'ABSPATH' ) || exit;
  *   /wp-admin/admin.php?page=grants-organisations[&q=search]
  *   /wp-admin/admin.php?page=grants-organisations&action=view&id=N
  *   /wp-admin/admin.php?page=grants-organisations-add
- *   POST admin-post.php action=grants_org_save | grants_org_merge |
+ *   POST admin-post.php action=grants_org_save | grants_org_merge | grants_org_confirm |
  *        grants_contact_save | grants_contact_end |
  *        grants_pref_record | grants_pref_withdraw
  */
@@ -30,7 +30,7 @@ class OrganisationPage {
     private const NONCE_FIELD  = 'grants_org_nonce';
 
     public function register(): void {
-        foreach ( [ 'org_save', 'org_merge', 'contact_save', 'contact_end', 'pref_record', 'pref_withdraw' ] as $action ) {
+        foreach ( [ 'org_save', 'org_merge', 'org_confirm', 'contact_save', 'contact_end', 'pref_record', 'pref_withdraw' ] as $action ) {
             add_action( 'admin_post_grants_' . $action, [ $this, 'handle_' . $action ] );
         }
     }
@@ -51,6 +51,11 @@ class OrganisationPage {
         $organisations = ( new OrganisationService() )->search( $query );
         $can_manage    = current_user_can( OrganisationService::CAPABILITY );
         $base_url      = add_query_arg( 'page', 'grants-organisations', admin_url( 'admin.php' ) );
+        $pending_only  = sanitize_key( $_GET['status'] ?? '' ) === OrganisationService::PENDING;
+        if ( $pending_only ) {
+            $organisations = ( new OrganisationService() )->search( $query, 200, [ OrganisationService::PENDING ] );
+        }
+        $pending_count = ( new OrganisationService() )->pending_count();
         $add_url       = add_query_arg( 'page', 'grants-organisations-add', admin_url( 'admin.php' ) );
         include GRANTS_PLUGIN_DIR . 'templates/admin/organisation-list.php';
     }
@@ -92,6 +97,12 @@ class OrganisationPage {
         $merge_q      = sanitize_text_field( wp_unslash( $_GET['merge_q'] ?? '' ) );
         $merge_hits   = $merge_q !== '' ? array_filter( $orgs->search( $merge_q, 20 ), static fn( $o ) => $o->id !== $organisation->id ) : [];
         $can_manage   = current_user_can( OrganisationService::CAPABILITY );
+        $candidates   = [];
+        if ( $organisation->status === OrganisationService::PENDING && $applications ) {
+            // Score against the answers on its first application (list rows carry no answers).
+            $first      = ( new ApplicationService() )->find( (int) end( $applications )->id );
+            $candidates = $first ? $orgs->candidates_for_application( $first ) : [];
+        }
         [ $values, $errors ] = $this->take_state( $organisation->id );
         $notice       = sanitize_key( $_GET['grants_notice'] ?? '' );
         $nonce_action = self::NONCE_ACTION;
@@ -121,6 +132,16 @@ class OrganisationPage {
             $this->fail( $id, $result, $input );
         }
         $this->done( $id ?: (int) $result, $id ? 'saved' : 'created' );
+    }
+
+    public function handle_org_confirm(): void {
+        $this->guard();
+        $id     = absint( $_POST['organisation_id'] ?? 0 );
+        $result = ( new OrganisationService() )->confirm( $id, absint( $_POST['row_version'] ?? 0 ) );
+        if ( is_wp_error( $result ) ) {
+            $this->fail( $id, $result );
+        }
+        $this->done( $id, 'confirmed' );
     }
 
     public function handle_org_merge(): void {
@@ -155,7 +176,7 @@ class OrganisationPage {
             $result = $service->update( $contact_id, $input, absint( $_POST['row_version'] ?? 0 ), sanitize_textarea_field( wp_unslash( $_POST['reason'] ?? '' ) ) );
         } else {
             $org    = ( new OrganisationService() )->find( $org_id );
-            $result = ( $org && $org->status === OrganisationService::ACTIVE )
+            $result = ( $org && $org->status !== OrganisationService::MERGED )
                 ? $service->create( $org_id, $input )
                 : new \WP_Error( 'not_active', __( 'Contacts can only be added to an active organisation.', 'rotary-grants' ) );
         }

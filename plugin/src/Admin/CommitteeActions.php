@@ -26,7 +26,7 @@ class CommitteeActions {
     private const ACTIONS = [
         'declare', 'declare_round', 'review_save', 'note_add', 'info_draft', 'info_send', 'info_discard',
         'addendum_add', 'status_change', 'duplicate_mark', 'duplicate_unmark',
-        'decide', 'reopen', 'condition_fulfil', 'notice_draft', 'organisation_link',
+        'decide', 'reopen', 'condition_fulfil', 'notice_draft', 'organisation_link', 'organisation_same_as',
     ];
 
     public function register(): void {
@@ -98,6 +98,16 @@ class CommitteeActions {
             absint( $_POST['row_version'] ?? 0 )
         );
         $this->finish( $app, $result, ! is_wp_error( $result ) && $result['created'] ? 'linked_new' : 'linked' );
+    }
+
+    /** The application's new (pending) organisation is really an existing one: merge it in. */
+    public function handle_organisation_same_as(): void {
+        $app = $this->guard();
+        if ( ! current_user_can( \Rotary\Grants\Services\OrganisationService::CAPABILITY ) ) {
+            wp_die( esc_html__( 'Access denied.', 'rotary-grants' ), 403 );
+        }
+        $result = ( new \Rotary\Grants\Services\OrganisationService() )->same_as( $app, absint( $_POST['organisation_id'] ?? 0 ) );
+        $this->finish( $app, $result, 'same_as' );
     }
 
     public function handle_note_add(): void {

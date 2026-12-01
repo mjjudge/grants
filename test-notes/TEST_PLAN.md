@@ -606,6 +606,40 @@ Committee page; accounts: a reviewer (only `grants_review`), a decision maker
       is refused
 - [ ] **Before real applications: mark the live site as live**
 
+## Section 11c — Organisations from the form, visibility markers (0.14.0) **[SMOKE]**
+
+### Organisation added automatically
+- [ ] Submit an application with a **new** organisation name and no charity
+      number → application view shows the organisation with
+      "New — to be checked"; Organisations list shows "1 new organisation to
+      be checked" and the filter lists only new ones
+- [ ] Submit again with the **charity number of an existing (checked)
+      organisation** → linked to that organisation straight away, no new record
+- [ ] Two applications with the same charity number for a brand-new
+      organisation → both linked to the one new record
+- [ ] Similar name, no charity number → a separate new record, with the
+      existing one offered as "Same organisation as: …"
+- [ ] Committee page: "New organisation." box in the Decision section;
+      "Same organisation as …" (organisation managers only) moves the
+      application into the existing record; the new record shows as merged
+- [ ] **Approve** a grant to a new organisation → organisation is no longer
+      "to be checked"; audit `organisation_confirmed`
+- [ ] **Decline** one → organisation stays "to be checked"
+- [ ] Organisation page for a new one: "Confirm as a new organisation" works;
+      it no longer says "merged into"
+- [ ] Old applications from before 0.14.0 that are still unlinked still show
+      the "Not yet linked" warning and link/create buttons
+
+### "Not everyone sees this" markers
+- [ ] As someone who can record decisions: purple "Not everyone sees this"
+      note above the decision form (committee page and admin), naming the
+      people who can record decisions
+- [ ] As an organisation manager: note on the organisation link / same-as
+      area and on "Merge a duplicate"
+- [ ] As a treasurer: note above "Record a payment"
+- [ ] As an ordinary committee member (review only): none of those sections
+      or notes appear
+
 ## Section 12 — Pre-launch final checks (G12) **[SMOKE]**
 
 - [ ] Full acceptance-test pass against `docs/06-acceptance-tests.md`

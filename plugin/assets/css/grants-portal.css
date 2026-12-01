@@ -54,3 +54,7 @@
 .grants-portal__rollup { font-size: 1.05em; }
 .grants-portal__review summary { cursor: pointer; }
 #grants-link-organisation form { margin: .5rem 0; }
+/* 0.14.0 — "not everyone sees this" markers and new (pending) organisations. */
+.grants-portal__visibility { margin: .5rem 0 1rem; padding: .4rem .75rem; border-left: 3px solid #8c5fbf; background: #f6f2fb; color: #3c2a52; font-size: .9em; }
+.grants-portal__new-org { border: 1px solid #dba617; background: #fffdf5; padding: .75rem 1rem; margin: 0 0 1rem; }
+.grants-portal__new-org form { margin: .5rem 0; }

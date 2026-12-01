@@ -242,6 +242,14 @@ class ApplicationService {
             'late'      => ! empty( $entry['is_late'] ) ? true : null,
         ], static fn( $v ) => $v !== null ) );
 
+        // Link to the organisation (exact charity number) or add it as new —
+        // to be checked (DEC-021). Never allowed to undo the saved application.
+        try {
+            ( new OrganisationService() )->auto_link_new_application( $app_id );
+        } catch ( \Throwable $e ) {
+            error_log( 'Rotary Grants: could not link application ' . $app_id . ' to an organisation: ' . get_class( $e ) ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions
+        }
+
         // Only now, after COMMIT, queue the emails. A queueing problem must
         // never undo or duplicate the saved application.
         try {

@@ -13,8 +13,10 @@
  *   $decision_history object[] ([] unless clear), $budget array|null,
  *   $decision_state array|null  {input, code, data} after a refused decision,
  *   $error string  message from the last action,
- *   $organisation object|null  linked organisation row, $can_link bool (grants_manage_organisations),
- *   $link_candidates list<array{organisation: object, score: int, reasons: string[]}>  suggested matches (unlinked, open applications only).
+ *   $organisation object|null  linked organisation row (status 'pending' = added automatically, not yet checked),
+ *   $can_link bool (grants_manage_organisations),
+ *   $link_candidates list<array{organisation: object, score: int, reasons: string[]}>  suggested matches
+ *     (open applications that are unlinked or linked to a pending organisation only).
  */
 defined( 'ABSPATH' ) || exit;
 
@@ -23,9 +25,11 @@ use Rotary\Grants\Services\ApplicationStatus;
 use Rotary\Grants\Services\AwardService;
 use Rotary\Grants\Services\ConflictService;
 use Rotary\Grants\Services\DecisionService;
+use Rotary\Grants\Services\OrganisationService;
 use Rotary\Grants\Services\ReviewService;
 use Rotary\Grants\Support\Money;
 use Rotary\Grants\Support\SiteTime;
+use Rotary\Grants\Support\Visibility;
 
 $crumbs = $round ? [ $round->fund_name . ' — ' . $round->label => add_query_arg( [ 'view' => 'round', 'round' => $round->id ], $base ), $app->organisation_name => '' ] : [ $app->organisation_name => '' ];
 include __DIR__ . '/_nav.php';
@@ -53,6 +57,9 @@ $notices = [
     'decided'             => __( 'Decision recorded.', 'rotary-grants' ),
     'decided_over_budget' => __( 'Decision recorded — beyond the round budget, with your funding note.', 'rotary-grants' ),
     'reopened'            => __( 'Decision reopened — the application is back under review.', 'rotary-grants' ),
+    'linked'              => __( 'Application linked to the organisation.', 'rotary-grants' ),
+    'linked_new'          => __( 'New organisation created from this application and linked.', 'rotary-grants' ),
+    'same_as'             => __( 'Matched to the existing organisation — its history now includes this application.', 'rotary-grants' ),
 ];
 $in   = (array) ( $decision_state['input'] ?? [] );
 $over = ( $decision_state['code'] ?? '' ) === 'over_budget';
@@ -240,6 +247,7 @@ $sections = [
         <h3><?php esc_html_e( 'Decision', 'rotary-grants' ); ?></h3>
         <p class="grants-portal__rollup"><strong><?php esc_html_e( 'Reviewers\' recommendations:', 'rotary-grants' ); ?></strong> <?php echo esc_html( ReviewService::summary( $reviews ) ); ?></p>
         <?php if ( $can_decide && ApplicationStatus::is_open( $app->status ) ) : ?>
+            <?php echo Visibility::note( 'grants_decide' ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped in Visibility::note() ?>
             <p class="grants-portal__muted"><?php esc_html_e( 'Reviews are advice to the committee — they are not votes, and they do not decide anything on their own. Whoever records the decision below does so on the committee\'s behalf, so record what the committee agreed (for example at its meeting), including any amount different from what reviewers suggested.', 'rotary-grants' ); ?></p>
         <?php endif; ?>
         <?php if ( ! $organisation && ApplicationStatus::is_open( $app->status ) ) : ?>
@@ -247,6 +255,7 @@ $sections = [
                 <p><strong><?php esc_html_e( 'Not yet linked to an organisation record.', 'rotary-grants' ); ?></strong>
                     <?php esc_html_e( 'An award is made to an organisation, so this application must be linked to one before it can be approved. Declining or deferring does not need it.', 'rotary-grants' ); ?></p>
                 <?php if ( $can_link ) : ?>
+                    <?php echo Visibility::note( OrganisationService::CAPABILITY ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped in Visibility::note() ?>
                     <?php foreach ( $link_candidates as $cand ) : $o = $cand['organisation']; ?>
                         <?php $form( 'organisation_link' ); ?>
                             <input type="hidden" name="organisation_id" value="<?php echo esc_attr( (string) $o->id ); ?>">
@@ -263,6 +272,26 @@ $sections = [
                     </form>
                 <?php else : ?>
                     <p><?php esc_html_e( 'Ask the grants coordinator to link it (Rotary Grants → Applications → this application). You can still decline or defer now.', 'rotary-grants' ); ?></p>
+                <?php endif; ?>
+            </div>
+        <?php elseif ( $organisation && $organisation->status === OrganisationService::PENDING && ApplicationStatus::is_open( $app->status ) ) : ?>
+            <div class="grants-portal__new-org" id="grants-link-organisation">
+                <p><strong><?php esc_html_e( 'New organisation.', 'rotary-grants' ); ?></strong>
+                    <?php echo esc_html( sprintf(
+                        /* translators: %s: organisation name */
+                        __( '%s was added to our records automatically from the application form and has not been checked yet. Approving this grant confirms it as an organisation we fund; declining leaves it unchecked.', 'rotary-grants' ),
+                        $organisation->name
+                    ) ); ?></p>
+                <?php if ( $can_link && $link_candidates ) : ?>
+                    <?php echo Visibility::note( OrganisationService::CAPABILITY ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped in Visibility::note() ?>
+                    <p><?php esc_html_e( 'These look similar. If one of them is the same organisation, choose it so this application joins its history:', 'rotary-grants' ); ?></p>
+                    <?php foreach ( $link_candidates as $cand ) : $o = $cand['organisation']; ?>
+                        <?php $form( 'organisation_same_as' ); ?>
+                            <input type="hidden" name="organisation_id" value="<?php echo esc_attr( (string) $o->id ); ?>">
+                            <button type="submit" class="grants-portal__button"><?php echo esc_html( sprintf( /* translators: 1: organisation name, 2: town */ __( 'Same organisation as: %1$s (%2$s)', 'rotary-grants' ), $o->name, $o->town !== '' ? $o->town : '—' ) ); ?></button>
+                            <span class="grants-portal__muted"><?php echo esc_html( implode( ', ', $cand['reasons'] ) ); ?></span>
+                        </form>
+                    <?php endforeach; ?>
                 <?php endif; ?>
             </div>
         <?php endif; ?>
@@ -286,6 +315,7 @@ $sections = [
         <?php endforeach; ?>
 
         <?php if ( $can_decide && $app->status === ApplicationStatus::DECIDED ) : ?>
+            <?php echo Visibility::note( 'grants_decide' ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped in Visibility::note() ?>
             <details><summary><?php esc_html_e( 'Reopen this decision', 'rotary-grants' ); ?></summary>
                 <?php $form( 'reopen' ); ?>
                     <input type="hidden" name="row_version" value="<?php echo esc_attr( (string) $app->row_version ); ?>">

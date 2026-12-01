@@ -139,6 +139,7 @@ $notices = [
 
     <?php if ( $ready ) : ?>
         <h2><?php esc_html_e( 'Record a payment', 'rotary-grants' ); ?></h2>
+        <?php echo \Rotary\Grants\Support\Visibility::note( 'grants_pay', 'admin' ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped in Visibility::note() ?>
         <p class="description"><?php esc_html_e( 'Only record a payment that has already been made through the club\'s banking process. Do not enter bank account details here.', 'rotary-grants' ); ?></p>
         <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="grants-payment-form">
             <input type="hidden" name="action" value="grants_payment_record">

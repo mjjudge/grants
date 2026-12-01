@@ -291,7 +291,7 @@ class CommitteePortal {
             'error'            => is_string( $error ) ? $error : '',
             'organisation'     => $organisation,
             'can_link'         => $can_link,
-            'link_candidates'  => $can_link && ! $organisation && ApplicationStatus::is_open( $app->status ) ? $orgs->candidates_for_application( $app ) : [],
+            'link_candidates'  => $can_link && ( ! $organisation || $organisation->status === \Rotary\Grants\Services\OrganisationService::PENDING ) && ApplicationStatus::is_open( $app->status ) ? $orgs->candidates_for_application( $app ) : [],
         ] );
     }
 

@@ -37,6 +37,7 @@ $date_fmt = static fn( ?string $d ): string => $d ? wp_date( get_option( 'date_f
 
 <p><strong><?php esc_html_e( 'Reviewers\' recommendations:', 'rotary-grants' ); ?></strong> <?php echo esc_html( \Rotary\Grants\Services\ReviewService::summary( $reviews ) ); ?></p>
 <?php if ( $can_decide && ApplicationStatus::is_open( $application->status ) ) : ?>
+    <?php echo \Rotary\Grants\Support\Visibility::note( 'grants_decide', 'admin' ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped in Visibility::note() ?>
     <p class="description"><?php esc_html_e( 'Reviews are advice to the committee — they are not votes, and they do not decide anything on their own. Whoever records the decision does so on the committee\'s behalf, so record what the committee agreed, including any amount different from what reviewers suggested.', 'rotary-grants' ); ?></p>
 <?php endif; ?>
 <?php if ( ! $application->organisation_id && ApplicationStatus::is_open( $application->status ) ) : ?>

@@ -174,6 +174,8 @@ class DecisionService {
                 );
                 $award_id = (int) $wpdb->insert_id;
             }
+            // Approving the grant confirms an organisation added automatically from the form (DEC-021).
+            OrganisationService::confirm_on_approval( (int) $app->organisation_id );
             foreach ( $clean['conditions'] as $c ) {
                 $wpdb->insert(
                     "{$p}grants_award_conditions",

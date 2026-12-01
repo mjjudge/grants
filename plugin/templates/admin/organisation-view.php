@@ -13,6 +13,7 @@
  *   $merge_q      string               Merge search text.
  *   $merge_hits   object[]             Organisations matching the merge search.
  *   $can_manage   bool                 User has grants_manage_organisations.
+ *   $candidates   list<array{organisation:object, score:int, reasons:string[]}>  Similar organisations (pending only).
  *   $values       array<string,string> Re-displayed values after a failed save.
  *   $errors       array<string,string> Error code => message.
  *   $notice       string               Notice key from the last action.
@@ -26,11 +27,14 @@ defined( 'ABSPATH' ) || exit;
 
 use Rotary\Grants\Services\ApplicationService;
 use Rotary\Grants\Services\ApplicationStatus;
+use Rotary\Grants\Services\OrganisationService;
 use Rotary\Grants\Services\PreferenceService;
 use Rotary\Grants\Support\Money;
 use Rotary\Grants\Support\SiteTime;
 
-$active  = $organisation->status === 'active';
+// "Active" here = not merged: a pending (new, unchecked) organisation is editable too.
+$active  = $organisation->status !== OrganisationService::MERGED;
+$pending = $organisation->status === OrganisationService::PENDING;
 $hidden  = static function ( array $fields ) use ( $organisation, $nonce_action, $nonce_field ): void {
     printf( '<input type="hidden" name="organisation_id" value="%s">', esc_attr( (string) $organisation->id ) );
     foreach ( $fields as $k => $val ) {
@@ -42,6 +46,7 @@ $notices = [
     'created'        => __( 'Organisation added.', 'rotary-grants' ),
     'saved'          => __( 'Corrections saved.', 'rotary-grants' ),
     'merged'         => __( 'Organisations merged. This is the organisation that was kept.', 'rotary-grants' ),
+    'confirmed'      => __( 'Organisation confirmed — it is now on the organisation list.', 'rotary-grants' ),
     'contact_saved'  => __( 'Contact saved.', 'rotary-grants' ),
     'contact_ended'  => __( 'Contact marked as no longer acting for the organisation.', 'rotary-grants' ),
     'pref_recorded'  => __( 'Permission recorded.', 'rotary-grants' ),
@@ -64,6 +69,25 @@ $notices = [
             <?php endif; ?>
             <?php echo esc_html( sprintf( /* translators: 1: date, 2: reason */ __( 'on %1$s. Reason: %2$s', 'rotary-grants' ), SiteTime::display( $organisation->merged_at ), (string) $organisation->merge_reason ) ); ?>
         </p></div>
+    <?php endif; ?>
+
+    <?php if ( $pending ) : ?>
+        <div class="notice notice-info inline grants-new-org">
+            <p><strong><?php esc_html_e( 'New — to be checked.', 'rotary-grants' ); ?></strong>
+                <?php esc_html_e( 'Added automatically from an application form. Approving a grant to it confirms it. If it is the same body as an organisation already on the list, merge it into that one instead (below), so the history stays together.', 'rotary-grants' ); ?></p>
+            <?php if ( $candidates ) : ?>
+                <p><?php esc_html_e( 'Similar organisations:', 'rotary-grants' ); ?>
+                    <?php echo implode( ', ', array_map( static fn( $c ) => '<a href="' . esc_url( add_query_arg( [ 'action' => 'view', 'id' => $c['organisation']->id ], $list_url ) ) . '">' . esc_html( $c['organisation']->name ) . '</a> (' . esc_html( implode( ', ', $c['reasons'] ) ) . ')', $candidates ) ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped per part ?></p>
+            <?php endif; ?>
+            <?php if ( $can_manage ) : ?>
+                <?php echo \Rotary\Grants\Support\Visibility::note( OrganisationService::CAPABILITY, 'admin' ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped in Visibility::note() ?>
+                <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+                    <input type="hidden" name="action" value="grants_org_confirm">
+                    <?php $hidden( [ 'row_version' => $organisation->row_version ] ); ?>
+                    <p><button type="submit" class="button button-primary"><?php esc_html_e( 'Confirm as a new organisation', 'rotary-grants' ); ?></button></p>
+                </form>
+            <?php endif; ?>
+        </div>
     <?php endif; ?>
 
     <h2><?php esc_html_e( 'Details', 'rotary-grants' ); ?></h2>
@@ -219,6 +243,7 @@ $notices = [
 
     <?php if ( $can_manage && $active ) : ?>
         <h2><?php esc_html_e( 'Merge a duplicate', 'rotary-grants' ); ?></h2>
+        <?php echo \Rotary\Grants\Support\Visibility::note( OrganisationService::CAPABILITY, 'admin' ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped in Visibility::note() ?>
         <p class="description"><?php esc_html_e( 'If this organisation is the same body as another record, merge this one into the other. Its applications and contacts move across, this record is kept as "merged" with your reason, and submitted applications are not changed.', 'rotary-grants' ); ?></p>
         <form method="get" class="grants-filters">
             <input type="hidden" name="page" value="grants-organisations">

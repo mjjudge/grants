@@ -13,7 +13,7 @@
  *   $organisation object|null         Linked organisation row, if linked.
  *   $contact     object|null          Linked contact row, if linked.
  *   $siblings    object[]             Other applications in the same round that look like the same organisation.
- *   $candidates  list<array{organisation:object, score:int, reasons:string[]}>  Suggested organisations (unlinked only).
+ *   $candidates  list<array{organisation:object, score:int, reasons:string[]}>  Suggested organisations (unlinked, or linked to a pending organisation).
  *   $org_query   string               Organisation search text ('' if none).
  *   $search      object[]             Organisation search results.
  *   $entered_by  WP_User|null|false   Staff member who entered it (staff entries).
@@ -60,6 +60,7 @@ $groups = [
     $notices = [
         'linked'          => __( 'Application linked to the organisation.', 'rotary-grants' ),
         'linked_new'      => __( 'New organisation created from this application and linked.', 'rotary-grants' ),
+        'same_as'         => __( 'Matched to the existing organisation — its history now includes this application.', 'rotary-grants' ),
         'entered'         => __( 'Application entered.', 'rotary-grants' ),
         'declared'        => __( 'Declaration recorded.', 'rotary-grants' ),
         'review_saved'    => __( 'Review saved.', 'rotary-grants' ),
@@ -139,12 +140,19 @@ $groups = [
                 · <?php esc_html_e( 'contact:', 'rotary-grants' ); ?> <?php echo esc_html( $contact->name ); ?>
             <?php endif; ?>
         </p>
+        <?php $org_pending = $organisation->status === \Rotary\Grants\Services\OrganisationService::PENDING; ?>
+        <?php if ( $org_pending ) : ?>
+            <p><span class="grants-tag grants-tag--new"><?php esc_html_e( 'New — to be checked', 'rotary-grants' ); ?></span>
+                <?php esc_html_e( 'Added automatically from this application form. Approving the grant confirms it. If it is really an organisation already on the list, choose that one under "Possible matches" so the history stays together.', 'rotary-grants' ); ?></p>
+        <?php endif; ?>
         <p class="description"><?php esc_html_e( 'The answers below are exactly as submitted. Later changes to the organisation or contact record do not alter them.', 'rotary-grants' ); ?></p>
     <?php else : ?>
-        <p><?php esc_html_e( 'Not linked to an organisation record yet. Nothing is linked automatically — choose a match below or create a new record.', 'rotary-grants' ); ?></p>
+        <?php $org_pending = false; ?>
+        <p><?php esc_html_e( 'Not linked to an organisation record yet. Choose a match below or create a new record.', 'rotary-grants' ); ?></p>
     <?php endif; ?>
 
     <?php if ( $can_link ) : ?>
+        <?php echo \Rotary\Grants\Support\Visibility::note( \Rotary\Grants\Services\OrganisationService::CAPABILITY, 'admin' ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped in Visibility::note() ?>
         <?php
         $link_button = static function ( int $org_id, string $label, bool $needs_reason ) use ( $application, $nonce_action, $nonce_field ): void {
             ?>
@@ -181,7 +189,17 @@ $groups = [
                         <td><?php echo esc_html( $o->charity_number ?: '—' ); ?></td>
                         <td><?php echo esc_html( trim( $o->town . ' ' . $o->postcode ) ?: '—' ); ?></td>
                         <td><?php echo esc_html( implode( ', ', $c['reasons'] ) ); ?></td>
-                        <td><?php $link_button( $o->id, __( 'Link to this organisation', 'rotary-grants' ), false ); ?></td>
+                        <td><?php if ( $org_pending ) : ?>
+                            <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="grants-inline-form">
+                                <input type="hidden" name="action" value="grants_application_same_as">
+                                <input type="hidden" name="application_id" value="<?php echo esc_attr( (string) $application->id ); ?>">
+                                <input type="hidden" name="organisation_id" value="<?php echo esc_attr( (string) $o->id ); ?>">
+                                <?php wp_nonce_field( $nonce_action, $nonce_field ); ?>
+                                <button type="submit" class="button button-small"><?php esc_html_e( 'Same organisation — use this one', 'rotary-grants' ); ?></button>
+                            </form>
+                        <?php else : ?>
+                            <?php $link_button( $o->id, __( 'Link to this organisation', 'rotary-grants' ), false ); ?>
+                        <?php endif; ?></td>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>

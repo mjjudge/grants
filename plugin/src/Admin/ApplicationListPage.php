@@ -25,7 +25,7 @@ defined( 'ABSPATH' ) || exit;
  * Routing:
  *   /wp-admin/admin.php?page=grants-applications[&round_id=N][&status=S][&organisation_id=N]
  *   /wp-admin/admin.php?page=grants-applications&action=view&id=N[&org_q=search]
- *   POST admin-post.php action=grants_application_link
+ *   POST admin-post.php action=grants_application_link | grants_application_same_as
  */
 class ApplicationListPage {
 
@@ -34,6 +34,7 @@ class ApplicationListPage {
 
     public function register(): void {
         add_action( 'admin_post_grants_application_link', [ $this, 'handle_link' ] );
+        add_action( 'admin_post_grants_application_same_as', [ $this, 'handle_same_as' ] );
     }
 
     public function render(): void {
@@ -96,7 +97,7 @@ class ApplicationListPage {
         $contact      = $application->contact_id ? ( new ContactService() )->find( $application->contact_id ) : null;
         $siblings     = $service->same_round_siblings( $application );
         $org_query    = sanitize_text_field( wp_unslash( $_GET['org_q'] ?? '' ) );
-        $candidates   = $can_link && ! $organisation ? $orgs->candidates_for_application( $application ) : [];
+        $candidates   = $can_link && ( ! $organisation || $organisation->status === OrganisationService::PENDING ) ? $orgs->candidates_for_application( $application ) : [];
         $search       = $can_link && $org_query !== '' ? $orgs->search( $org_query, 20 ) : [];
         $entered_by   = $application->entered_by_user_id ? get_userdata( (int) $application->entered_by_user_id ) : null;
         $notice       = sanitize_key( $_GET['grants_notice'] ?? '' );
@@ -167,6 +168,27 @@ class ApplicationListPage {
             $args['grants_notice'] = 'error';
         } else {
             $args['grants_notice'] = $result['created'] ? 'linked_new' : 'linked';
+        }
+        wp_safe_redirect( add_query_arg( $args, admin_url( 'admin.php' ) ) );
+        exit;
+    }
+
+    /** The application's new (pending) organisation is really an existing one: merge it in. */
+    public function handle_same_as(): void {
+        if ( ! current_user_can( OrganisationService::CAPABILITY ) ) {
+            wp_die( esc_html__( 'Access denied.', 'rotary-grants' ), 403 );
+        }
+        check_admin_referer( self::NONCE_ACTION, self::NONCE_FIELD );
+
+        $app_id = absint( $_POST['application_id'] ?? 0 );
+        $result = ( new OrganisationService() )->same_as( $app_id, absint( $_POST['organisation_id'] ?? 0 ) );
+
+        $args = [ 'page' => 'grants-applications', 'action' => 'view', 'id' => $app_id ];
+        if ( is_wp_error( $result ) ) {
+            set_transient( self::error_key(), implode( ' ', $result->get_error_messages() ), 300 );
+            $args['grants_notice'] = 'error';
+        } else {
+            $args['grants_notice'] = 'same_as';
         }
         wp_safe_redirect( add_query_arg( $args, admin_url( 'admin.php' ) ) );
         exit;
