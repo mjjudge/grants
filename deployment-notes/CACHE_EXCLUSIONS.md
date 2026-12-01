@@ -33,8 +33,13 @@ the site — **one page per fund**, e.g.:
 
 | Page (example slug — record the real ones here) | Shortcode |
 |---|---|
-| `/apply-tree-of-light/` | `[rotary_grant_application fund="Tree of Light"]` |
-| `/apply-club-charity-fund/` | `[rotary_grant_application fund="Club Charity Fund"]` |
+| `/request-grant/` (live, rotaryinthevale.org — recorded 2026-12-01) | `[rotary_grant_application fund="Tree of Light"]` |
+| `/grants-committee/` (live, committee page — recorded 2026-12-01; not in the site menu) | `[rotary_grants_committee]` |
+
+Observed on live 2026-12-01 before any exclusion was configured: `/request-grant/`
+returned `x-proxy-cache: MISS` with `UP:SKIP_CACHE_SET_COOKIE` on repeat loads
+(the `grants_form_session` cookie stops SiteGround storing it). Configure the
+exclusions anyway — that behaviour is SiteGround's, not a guarantee.
 
 Configure in **SiteGround Site Tools → Speed → Caching → Dynamic Cache →
 Exclude URLs** (and in any caching plugin/CDN in front of the site):
