@@ -1,7 +1,7 @@
 # Rotary Grants — WordPress Plugin
 
 **Owner:** Rotary in the Vale  
-**Repository:** not yet published  
+**Repository:** https://github.com/mjjudge/grants (public)  
 **Version:** 0.12.1 (dashboard fix after G11a — see "Current status" below)  
 **Requires:** WordPress 6.0+, PHP 8.2+ (provisional — see `docs/ARCHITECTURE.md`)  
 **Hosted on:** SiteGround shared hosting (same account as the sibling plugins below)
