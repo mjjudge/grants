@@ -16,6 +16,8 @@ class SettingsService {
 
     public const HELP_EMAIL              = 'help_email';
     public const NOTIFICATION_RECIPIENTS = 'notification_recipients';
+    /** Extra addresses told when a grant is approved (on top of everyone given grants_pay). */
+    public const APPROVAL_RECIPIENTS     = 'approval_recipients';
     public const PRIVACY_NOTICE_URL      = 'privacy_notice_url';
     public const PRIVACY_NOTICE_VERSION  = 'privacy_notice_version';
     public const MAIL_FROM_NAME          = 'mail_from_name';
@@ -44,6 +46,7 @@ class SettingsService {
     private const DEFAULTS = [
         self::HELP_EMAIL              => '',
         self::NOTIFICATION_RECIPIENTS => '',
+        self::APPROVAL_RECIPIENTS     => '',
         self::PRIVACY_NOTICE_URL      => '',
         self::PRIVACY_NOTICE_VERSION  => '',
         // Blank = fall back to the site's name / WordPress's own sender, so a
@@ -144,6 +147,16 @@ class SettingsService {
     }
 
     /**
+     * Extra "grant approved" recipients from Settings (people given the
+     * payment permission are added automatically — NotificationService).
+     *
+     * @return string[]
+     */
+    public function approval_recipients(): array {
+        return self::parse_email_list( $this->get( self::APPROVAL_RECIPIENTS ) )['valid'];
+    }
+
+    /**
      * Split a comma/semicolon/whitespace-separated list of addresses.
      * Duplicates (case-insensitive) are dropped, keeping the first spelling.
      *
@@ -214,6 +227,29 @@ class SettingsService {
             );
         }
         $clean[ self::NOTIFICATION_RECIPIENTS ] = implode( "\n", $parsed['valid'] );
+
+        // Grant-approved recipients — optional, stored one per line.
+        $approval = self::parse_email_list( (string) ( $input[ self::APPROVAL_RECIPIENTS ] ?? '' ) );
+        if ( $approval['invalid'] ) {
+            $errors->add(
+                self::APPROVAL_RECIPIENTS,
+                sprintf(
+                    /* translators: %s: comma-separated list of rejected entries */
+                    __( 'These are not valid email addresses: %s', 'rotary-grants' ),
+                    implode( ', ', $approval['invalid'] )
+                )
+            );
+        } elseif ( count( $approval['valid'] ) > self::MAX_RECIPIENTS ) {
+            $errors->add(
+                self::APPROVAL_RECIPIENTS,
+                sprintf(
+                    /* translators: %d: maximum number of recipients */
+                    __( 'Enter no more than %d addresses.', 'rotary-grants' ),
+                    self::MAX_RECIPIENTS
+                )
+            );
+        }
+        $clean[ self::APPROVAL_RECIPIENTS ] = implode( "\n", $approval['valid'] );
 
         // Privacy notice — optional here; opening a round will require the link.
         $url = trim( (string) ( $input[ self::PRIVACY_NOTICE_URL ] ?? '' ) );
@@ -317,6 +353,7 @@ class SettingsService {
                     'changed'         => $changed,
                     'help_email_set'  => $clean[ self::HELP_EMAIL ] !== '',
                     'recipient_count' => count( $parsed['valid'] ),
+                    'approval_recipient_count' => count( $approval['valid'] ),
                     'privacy_version' => $clean[ self::PRIVACY_NOTICE_VERSION ],
                     'paused'          => $clean[ self::NOTIFICATIONS_PAUSED ] === '1',
                 ]

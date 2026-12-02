@@ -660,6 +660,25 @@ Committee page; accounts: a reviewer (only `grants_review`), a decision maker
       and can't open `?view=pay&award=N`
 - [ ] On a phone: payment page readable, buttons easy to press
 
+## Section 11e — Treasurer emailed when a grant is approved (0.16.0) **[SMOKE]**
+- [ ] Settings → Staff notifications → "Grant-approved emails" names the
+      people with "Record and reverse payments" on their own account (not
+      administrators); add/remove an extra address; an invalid one is refused
+- [ ] Approve an application → the treasurer (and any extra address) gets
+      "Grant approved: <organisation> — £<amount> (<reference>)" straight away
+      (Mailpit on LocalWP); "[Testing]" at the start while in testing mode
+- [ ] Email shows payee, amount approved, amount asked for, fund, round,
+      reference, date and meeting; no applicant phone/email, no bank details
+- [ ] With a "before payment" condition: condition listed and "PLEASE DO NOT
+      PAY YET"; without: the two "What to do" steps
+- [ ] The link opens the award's payment page on the committee page after
+      logging in
+- [ ] Reopen and approve a different amount → a second email saying the
+      approval has changed and the earlier amount it replaces
+- [ ] Decline / defer → no treasurer email
+- [ ] Notifications screen lists the emails as "Treasurer: grant approved"
+- [ ] Remove the treasurer's payment permission → they no longer receive it
+
 ## Section 12 — Pre-launch final checks (G12) **[SMOKE]**
 
 - [ ] Full acceptance-test pass against `docs/06-acceptance-tests.md`

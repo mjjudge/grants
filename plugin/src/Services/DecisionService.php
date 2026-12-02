@@ -217,6 +217,19 @@ class DecisionService {
             'supersedes'        => $previous ? (int) $previous : null,
         ], static fn( $v ) => $v !== null ) );
 
+        // Tell the treasurer. After the commit, and a mail problem never
+        // undoes or blocks the decision — failures wait in the queue.
+        if ( $clean['type'] === self::APPROVE ) {
+            try {
+                $notifications = new NotificationService();
+                if ( $notifications->queue_award_approved( $application_id, $decision_id ) ) {
+                    $notifications->process_due( $application_id );
+                }
+            } catch ( \Throwable $e ) {
+                unset( $e ); // left pending for WP-Cron
+            }
+        }
+
         return [ 'decision_id' => $decision_id, 'award_id' => $award_id, 'over_budget_pence' => $over ];
     }
 

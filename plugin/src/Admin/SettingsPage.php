@@ -36,6 +36,7 @@ class SettingsPage {
         $values  = [
             SettingsService::HELP_EMAIL              => $service->get( SettingsService::HELP_EMAIL ),
             SettingsService::NOTIFICATION_RECIPIENTS => $service->get( SettingsService::NOTIFICATION_RECIPIENTS ),
+            SettingsService::APPROVAL_RECIPIENTS     => $service->get( SettingsService::APPROVAL_RECIPIENTS ),
             SettingsService::PRIVACY_NOTICE_URL      => $service->get( SettingsService::PRIVACY_NOTICE_URL ),
             SettingsService::PRIVACY_NOTICE_VERSION  => $service->get( SettingsService::PRIVACY_NOTICE_VERSION ),
             SettingsService::MAIL_FROM_NAME          => $service->get( SettingsService::MAIL_FROM_NAME ),
@@ -68,6 +69,7 @@ class SettingsPage {
         $test_nonce     = [ TestDataActions::NONCE_ACTION, TestDataActions::NONCE_FIELD ];
         $test_phrase    = \Rotary\Grants\Services\TestDataService::CONFIRMATION;
         $max_recipients = SettingsService::MAX_RECIPIENTS;
+        $payers         = array_map( static fn( \WP_User $u ) => $u->display_name, \Rotary\Grants\Services\NotificationService::payment_users() );
         $nonce_action   = self::NONCE_ACTION;
         $nonce_field    = self::NONCE_FIELD;
 
@@ -83,6 +85,7 @@ class SettingsPage {
         $input = [
             SettingsService::HELP_EMAIL              => sanitize_text_field( wp_unslash( $_POST['help_email'] ?? '' ) ),
             SettingsService::NOTIFICATION_RECIPIENTS => sanitize_textarea_field( wp_unslash( $_POST['notification_recipients'] ?? '' ) ),
+            SettingsService::APPROVAL_RECIPIENTS     => sanitize_textarea_field( wp_unslash( $_POST['approval_recipients'] ?? '' ) ),
             SettingsService::PRIVACY_NOTICE_URL      => sanitize_text_field( wp_unslash( $_POST['privacy_notice_url'] ?? '' ) ), // validated as an http(s) URL by the service
             SettingsService::PRIVACY_NOTICE_VERSION  => sanitize_text_field( wp_unslash( $_POST['privacy_notice_version'] ?? '' ) ),
             SettingsService::MAIL_FROM_NAME          => sanitize_text_field( wp_unslash( $_POST['mail_from_name'] ?? '' ) ),

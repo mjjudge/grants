@@ -24,6 +24,11 @@ defined( 'ABSPATH' ) || exit;
  *   staff_new_application  — one row per Settings recipient at submission time
  *   info_request           — a committee request for more information, built
  *                            from the grants_application_notes row in related_id
+ *   decision_notice        — the applicant's decision notice (note in related_id)
+ *   award_approved         — to the treasurer(s) when a grant is approved:
+ *                            everyone given grants_pay on their own account
+ *                            plus the Settings "grant-approved" list; the
+ *                            approving decision is in related_id
  */
 class NotificationService {
 
@@ -31,6 +36,7 @@ class NotificationService {
     public const KIND_STAFF = 'staff_new_application';
     public const KIND_INFO  = 'info_request';
     public const KIND_DECISION = 'decision_notice';
+    public const KIND_AWARD    = 'award_approved';
 
     public const STATUS_PENDING = 'pending';
     public const STATUS_SENT    = 'sent';
@@ -137,6 +143,65 @@ class NotificationService {
         ) );
     }
 
+    /**
+     * Queue the "grant approved" email for an approving decision, one row per
+     * recipient (see award_recipients()). Idempotent per decision and
+     * recipient; a revised approval is a new decision, so it is emailed again.
+     */
+    public function queue_award_approved( int $application_id, int $decision_id ): int {
+        global $wpdb;
+        $now    = SiteTime::now_utc();
+        $queued = 0;
+        foreach ( self::award_recipients() as $recipient ) {
+            $queued += (int) $wpdb->query( $wpdb->prepare(
+                "INSERT IGNORE INTO {$this->table()}
+                    (application_id, kind, related_id, recipient, status, attempts, next_attempt_at, command_key, created_at)
+                 VALUES (%d, %s, %d, %s, %s, 0, %s, %s, %s)",
+                $application_id, self::KIND_AWARD, $decision_id, $recipient, self::STATUS_PENDING, $now,
+                self::KIND_AWARD . ':' . $decision_id . ':' . md5( strtolower( $recipient ) ), $now
+            ) );
+        }
+        return $queued;
+    }
+
+    /**
+     * Accounts given "Record and reverse payments" on their own account
+     * (Rotary Grants → Access) — not administrators who only hold it through
+     * their role, who would otherwise get every approval email.
+     *
+     * @return \WP_User[]
+     */
+    public static function payment_users(): array {
+        $access = new AccessService();
+        return array_values( array_filter(
+            get_users( [ 'capability' => 'grants_pay', 'orderby' => 'display_name' ] ),
+            static fn( \WP_User $u ) => in_array( 'grants_pay', $access->direct_caps( $u ), true )
+        ) );
+    }
+
+    /**
+     * Who is told when a grant is approved: payment_users() plus the
+     * Settings list, de-duplicated (case-insensitive).
+     *
+     * @return string[]
+     */
+    public static function award_recipients(): array {
+        $out  = [];
+        $seen = [];
+        $all  = array_merge(
+            array_map( static fn( \WP_User $u ) => (string) $u->user_email, self::payment_users() ),
+            ( new SettingsService() )->approval_recipients()
+        );
+        foreach ( $all as $email ) {
+            $key = strtolower( trim( $email ) );
+            if ( $key !== '' && is_email( $email ) && ! isset( $seen[ $key ] ) ) {
+                $seen[ $key ] = true;
+                $out[]        = trim( $email );
+            }
+        }
+        return $out;
+    }
+
     // =========================================================================
     // Sending
     // =========================================================================
@@ -209,7 +274,7 @@ class NotificationService {
         }
 
         $attempts = (int) $row->attempts;
-        $final    = $attempts >= self::MAX_ATTEMPTS || $result->get_error_code() === 'invalid_recipient';
+        $final    = $attempts >= self::MAX_ATTEMPTS || in_array( $result->get_error_code(), [ 'invalid_recipient', 'no_longer_current' ], true );
         $wpdb->update(
             $this->table(),
             [
@@ -295,6 +360,7 @@ class NotificationService {
             self::KIND_STAFF => __( 'Staff: new application', 'rotary-grants' ),
             self::KIND_INFO  => __( 'Request for more information', 'rotary-grants' ),
             self::KIND_DECISION => __( 'Decision notice', 'rotary-grants' ),
+            self::KIND_AWARD    => __( 'Treasurer: grant approved', 'rotary-grants' ),
             default          => $kind,
         };
     }
@@ -351,6 +417,21 @@ class NotificationService {
             /* translators: 1: fund name, 2: reference */
             $subject  = sprintf( __( 'More information needed: your %1$s funding application %2$s', 'rotary-grants' ), $vars['fund_name'], $vars['reference'] );
             $template = 'info-request';
+        } elseif ( $row->kind === self::KIND_AWARD ) {
+            $award = $this->award_vars( $app, (int) $row->related_id );
+            if ( is_wp_error( $award ) ) {
+                return $award;
+            }
+            $vars += $award;
+            $subject = sprintf(
+                /* translators: 1: organisation, 2: amount, 3: reference */
+                __( 'Grant approved: %1$s — %2$s (%3$s)', 'rotary-grants' ),
+                $vars['organisation'], $vars['approved'], $vars['reference']
+            );
+            if ( ! $settings->is_live() ) {
+                $subject = __( '[Testing]', 'rotary-grants' ) . ' ' . $subject;
+            }
+            $template = 'award-approved';
         } elseif ( $row->kind === self::KIND_STAFF ) {
             /* translators: 1: reference, 2: fund name, 3: organisation */
             $subject  = sprintf( __( 'New grant application %1$s (%2$s): %3$s', 'rotary-grants' ), $vars['reference'], $vars['fund_name'], $vars['organisation'] );
@@ -363,7 +444,57 @@ class NotificationService {
     }
 
     /**
-     * @param array<string,string> $vars
+     * Details of an approving decision for the treasurer's email. A decision
+     * that has since been replaced (revised, declined) is not sent.
+     *
+     * @return array<string,mixed>|\WP_Error
+     */
+    private function award_vars( object $app, int $decision_id ): array|\WP_Error {
+        global $wpdb;
+        $p        = $wpdb->prefix;
+        $decision = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$p}grants_decisions WHERE id = %d", $decision_id ) );
+        $award    = ( new AwardService() )->for_application( (int) $app->id );
+        if ( ! $decision || $decision->decision_type !== DecisionService::APPROVE || $decision->superseded_by !== null
+            || ! $award || $award->status !== AwardService::APPROVED || (int) $award->effective_decision_id !== $decision_id ) {
+            return new \WP_Error( 'no_longer_current' );
+        }
+
+        $previous = '';
+        if ( $decision->supersedes_id ) {
+            $old = $wpdb->get_row( $wpdb->prepare( "SELECT decision_type, approved_pence FROM {$p}grants_decisions WHERE id = %d", (int) $decision->supersedes_id ) );
+            if ( $old && $old->decision_type === DecisionService::APPROVE && $old->approved_pence !== null ) {
+                $previous = Money::format_gbp( (int) $old->approved_pence );
+            }
+        }
+
+        $conditions = [];
+        foreach ( ( new AwardService() )->conditions( (int) $award->id ) as $c ) {
+            if ( $c->fulfilled_at === null ) {
+                $conditions[] = [ 'text' => (string) $c->condition_text, 'before_payment' => (bool) $c->before_payment ];
+            }
+        }
+
+        $portal  = \Rotary\Grants\Public\CommitteePortal::url();
+        $pay_url = $portal
+            ? add_query_arg( [ 'view' => 'pay', 'award' => (int) $award->id ], $portal )
+            : add_query_arg( [ 'page' => 'grants-payments', 'action' => 'award', 'id' => (int) $award->id ], admin_url( 'admin.php' ) );
+
+        return [
+            'approved'     => Money::format_gbp( (int) $decision->approved_pence ),
+            'previous'     => $previous,
+            'paid_so_far'  => ( $paid = ( new AwardService() )->net_paid( (int) $award->id ) ) > 0 ? Money::format_gbp( $paid ) : '',
+            'decided_on'   => $decision->decided_on ? date_i18n( (string) get_option( 'date_format' ), (int) strtotime( $decision->decided_on . ' 12:00:00' ) ) : '',
+            'meeting'      => (string) $decision->meeting_reference,
+            'over_budget'  => (int) $decision->over_budget_pence > 0 ? Money::format_gbp( (int) $decision->over_budget_pence ) : '',
+            'funding_note' => (string) $decision->funding_note,
+            'conditions'   => $conditions,
+            'pay_url'      => $pay_url,
+            'is_testing'   => ! ( new SettingsService() )->is_live(),
+        ];
+    }
+
+    /**
+     * @param array<string,mixed> $vars
      */
     private static function render( string $template, array $vars ): string {
         extract( $vars, EXTR_SKIP ); // phpcs:ignore WordPress.PHP.DontExtract — variables documented in the template

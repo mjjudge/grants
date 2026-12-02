@@ -4,7 +4,7 @@
  *
  * Available variables:
  *   $values         array<string,string>  Field values keyed by setting key
- *                                         ('help_email', 'notification_recipients',
+ *                                         ('help_email', 'notification_recipients', 'approval_recipients',
  *                                         'privacy_notice_url', 'privacy_notice_version',
  *                                         'mail_from_name', 'mail_from_address',
  *                                         'notifications_paused' ['1'|'0'],
@@ -23,6 +23,8 @@
  *   $test_nonce     array{0:string,1:string}  Nonce action and field for the testing forms.
  *   $test_phrase    string                Phrase to type to confirm deleting test data.
  *   $max_recipients int                   Maximum number of notification recipients.
+ *   $payers         string[]              Display names of people given "Record and reverse payments"
+ *                                         on their own account (emailed automatically when a grant is approved).
  *   $nonce_action   string                Nonce action for the form.
  *   $nonce_field    string                Nonce field name for the form.
  */
@@ -30,11 +32,13 @@ defined( 'ABSPATH' ) || exit;
 
 $help_error       = $errors['help_email'] ?? '';
 $recipients_error = $errors['notification_recipients'] ?? '';
+$approval_error   = $errors['approval_recipients'] ?? '';
 $privacy_error    = $errors['privacy_notice_url'] ?? '';
 $version_error    = $errors['privacy_notice_version'] ?? '';
 $field_ids        = [
     'help_email'              => 'grants-help-email',
     'notification_recipients' => 'grants-notification-recipients',
+    'approval_recipients'     => 'grants-approval-recipients',
     'privacy_notice_url'      => 'grants-privacy-notice-url',
     'privacy_notice_version'  => 'grants-privacy-notice-version',
     'mail_from_name'          => 'grants-mail-from-name',
@@ -109,6 +113,31 @@ $field_ids        = [
                         ) );
                         ?>
                     </p>
+                </td>
+            </tr>
+            <tr>
+                <th scope="row"><label for="grants-approval-recipients"><?php esc_html_e( 'Grant-approved emails', 'rotary-grants' ); ?></label></th>
+                <td>
+                    <p>
+                        <?php
+                        if ( $payers ) {
+                            echo esc_html( sprintf(
+                                /* translators: %s: list of names */
+                                __( 'When a grant is approved, these people are emailed automatically with the details and a link to record the payment, because they have "Record and reverse payments" on their own account: %s.', 'rotary-grants' ),
+                                implode( ', ', $payers )
+                            ) );
+                        } else {
+                            esc_html_e( 'Nobody has "Record and reverse payments" on their own account yet, so nobody is emailed automatically when a grant is approved. Give the treasurer that permission (Rotary Grants → Access), or add an address below.', 'rotary-grants' );
+                        }
+                        ?>
+                    </p>
+                    <textarea id="grants-approval-recipients" name="approval_recipients" rows="3" class="large-text code"
+                              aria-describedby="grants-approval-recipients-desc<?php echo $approval_error ? ' grants-approval-recipients-error' : ''; ?>"
+                              <?php echo $approval_error ? 'aria-invalid="true"' : ''; ?>><?php echo esc_textarea( $values['approval_recipients'] ?? '' ); ?></textarea>
+                    <?php if ( $approval_error ) : ?>
+                        <p class="grants-field-error" id="grants-approval-recipients-error"><?php echo esc_html( $approval_error ); ?></p>
+                    <?php endif; ?>
+                    <p class="description" id="grants-approval-recipients-desc"><?php esc_html_e( 'Optional: anyone else to email when a grant is approved — one per line. Leave empty if the people above are enough.', 'rotary-grants' ); ?></p>
                 </td>
             </tr>
         </table>
