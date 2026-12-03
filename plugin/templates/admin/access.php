@@ -6,13 +6,28 @@
  *   $holders list<array{user: WP_User, direct: string[], via_role: string[]}>
  *            Every account holding any grants_* capability.
  *   $labels  array<string,string>  Capability => human-readable label.
+ *   $others  object[]              Every other account (ID, display_name, user_email), for the picker.
  */
 defined( 'ABSPATH' ) || exit;
 ?>
 <div class="wrap grants-admin">
     <h1><?php esc_html_e( 'Rotary Grants Access', 'rotary-grants' ); ?></h1>
 
-    <p><?php esc_html_e( 'Every account that holds a Rotary Grants capability. Administrators hold all of them through their role. To grant or remove access for anyone else, edit their user profile and use the "Rotary Grants access" section.', 'rotary-grants' ); ?></p>
+    <p><?php esc_html_e( 'Every account that holds a Rotary Grants permission. Administrators hold all of them through their role. To change someone\'s permissions, click their name. To give access to someone not listed, choose them below.', 'rotary-grants' ); ?></p>
+
+    <?php if ( $others ) : ?>
+        <form method="get" action="<?php echo esc_url( admin_url( 'user-edit.php' ) ); ?>" class="grants-access-picker">
+            <h2><label for="grants-access-user"><?php esc_html_e( 'Give someone access', 'rotary-grants' ); ?></label></h2>
+            <select id="grants-access-user" name="user_id" required>
+                <option value=""><?php esc_html_e( '— Choose a person —', 'rotary-grants' ); ?></option>
+                <?php foreach ( $others as $u ) : ?>
+                    <option value="<?php echo esc_attr( (string) $u->ID ); ?>"><?php echo esc_html( $u->display_name . ' (' . $u->user_email . ')' ); ?></option>
+                <?php endforeach; ?>
+            </select>
+            <button type="submit" class="button"><?php esc_html_e( 'Choose permissions', 'rotary-grants' ); ?></button>
+            <p class="description"><?php esc_html_e( 'Opens their profile. Scroll to "Rotary Grants access", tick what the committee has agreed for them, then press "Update User". Someone without a website account needs one first (Users → Add New, role Subscriber).', 'rotary-grants' ); ?></p>
+        </form>
+    <?php endif; ?>
 
     <table class="widefat striped">
         <thead>
@@ -45,7 +60,7 @@ defined( 'ABSPATH' ) || exit;
                                 }
                                 ?>
                                 <li>
-                                    <code><?php echo esc_html( $cap ); ?></code>
+                                    <?php echo esc_html( $label ); ?>
                                     <?php if ( $by_role ) : ?>
                                         <span class="description"><?php esc_html_e( '(via role)', 'rotary-grants' ); ?></span>
                                     <?php endif; ?>
