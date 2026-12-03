@@ -71,7 +71,7 @@ class CommitteePortal {
         return self::$url = $id ? (string) get_permalink( $id ) : '';
     }
 
-    /** True for a user whose only grants roles are access/review/decide/pay and who can't edit content. */
+    /** True for a user whose only capabilities are grants access/review/decide/pay (plus basic read) — nothing else to do in WordPress admin. */
     public static function is_portal_only( ?\WP_User $user = null ): bool {
         $user = $user ?? wp_get_current_user();
         if ( ! $user || ! $user->exists() || $user->has_cap( 'edit_posts' ) || $user->has_cap( 'manage_options' ) ) {
@@ -80,8 +80,15 @@ class CommitteePortal {
         if ( ! $user->has_cap( 'grants_review' ) && ! $user->has_cap( 'grants_decide' ) && ! $user->has_cap( 'grants_pay' ) ) {
             return false;
         }
-        foreach ( \Rotary\Grants\Core\Roles::ALL_CAPS as $cap ) {
-            if ( $user->has_cap( $cap ) && ! in_array( $cap, self::PORTAL_CAPS, true ) ) {
+        // Only someone with nothing else to do in WordPress admin is kept on
+        // the committee page. Any other capability — another grants_* one,
+        // or one from another plugin's role (e.g. a Tree of Light role, which
+        // has no edit_posts) — means they need the back office, so they are
+        // never redirected away from it. Role names themselves appear in
+        // allcaps and are ignored, as are WordPress's basic read/level_0.
+        $basic = array_merge( self::PORTAL_CAPS, [ 'read', 'level_0' ], (array) $user->roles );
+        foreach ( (array) $user->allcaps as $cap => $granted ) {
+            if ( $granted && ! in_array( (string) $cap, $basic, true ) ) {
                 return false;
             }
         }

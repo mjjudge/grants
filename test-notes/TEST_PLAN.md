@@ -659,6 +659,9 @@ Committee page; accounts: a reviewer (only `grants_review`), a decision maker
 - [ ] A reviewer without the payment permission sees no "Payments to make"
       and can't open `?view=pay&award=N`
 - [ ] On a phone: payment page readable, buttons easy to press
+- [ ] (0.16.1) A user with another plugin's role (e.g. Tree of Light Admin)
+      given grants review/decide still reaches WordPress admin and that
+      plugin's menu after logging in; the committee page works for them too
 
 ## Section 11e — Treasurer emailed when a grant is approved (0.16.0) **[SMOKE]**
 - [ ] Settings → Staff notifications → "Grant-approved emails" names the

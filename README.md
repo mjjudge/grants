@@ -2,7 +2,7 @@
 
 **Owner:** Rotary in the Vale  
 **Repository:** https://github.com/mjjudge/grants (public)  
-**Version:** 0.16.0 (treasurer emailed when a grant is approved — see "Current status" below)  
+**Version:** 0.16.1 (treasurer emailed when a grant is approved — see "Current status" below)  
 **Requires:** WordPress 6.0+, PHP 8.2+ (provisional — see `docs/ARCHITECTURE.md`)  
 **Hosted on:** SiteGround shared hosting (same account as the sibling plugins below)
 
@@ -31,7 +31,7 @@ It shares no code, database table, or credential with any of them — see
 
 ## Current status
 
-**G01–G09, G11 and G11a done — 0.16.0** (G10 deferred). The plugin activates, creates its tables, grants
+**G01–G09, G11 and G11a done — 0.16.1** (G10 deferred). The plugin activates, creates its tables, grants
 the `grants_*` capabilities to Administrator only (never Editor), and provides:
 
 - **Public application form** — put
@@ -193,3 +193,4 @@ cycle is required on the live site to run it** — see `CLAUDE.md` and
 | 0.14.0 | **Organisations added from the application form** (DEC-021): on submission an application is linked to an existing organisation when exactly one has the same charity number; otherwise the organisation is added as **"New — to be checked"** (pending) and linked. Approving the grant confirms it; staff can also confirm it, or choose "Same organisation as …" (committee page or admin) to merge it into an existing record. Organisations list shows a count and filter of new ones. **"Not everyone sees this" markers** on sections shown only to people with a particular permission (record decisions, manage organisations, record payments), naming who currently has it. No migration (new `pending` value in the existing organisation `status` column). |
 | 0.15.0 | **Treasurer records payments on the committee page** (DEC-022): a "Payments to make" list at the top of the committee page for anyone who can record payments (organisation, still to pay, Ready to pay / Part paid / waiting for conditions); a plain-language payment page per award (approved / paid so far / still to pay; amount pre-filled; date; bank transfer / cheque / another way; optional reference; one button), with a "Made a mistake?" correction that adds a reversal rather than deleting. Same PaymentService rules as the back office (conditions, outstanding limit, no double-recording). Someone whose only grants permissions are access + record payments can now use the committee page and is kept there (portal-only). No migration. |
 | 0.16.0 | **Treasurer emailed when a grant is approved** (DEC-023): every approval (and every revised approval) emails everyone given "Record and reverse payments" on their own account — not administrators who only hold it through their role — plus an optional "Grant-approved emails" list in Settings. The email gives the payee, amount approved (and the earlier amount it replaces), amount requested, fund, round, reference, date and meeting, any over-budget note, the conditions (with "Please do not pay yet" while a before-payment condition is unmet) and a link to the award's payment page on the committee page. No bank or applicant contact details. Subject starts "[Testing]" while the site is in testing mode. Sent straight away through the existing email queue (retried by WP-Cron; a mail failure never blocks the decision; an approval replaced before it is sent is not sent). No migration. |
+| 0.16.1 | Fix: someone given committee-page permissions (review / decide / record payments) who also has **any other capability** — e.g. a role from another plugin such as Tree of Light Admin, which has no WordPress `edit_posts` — is no longer redirected away from WordPress admin or has their admin bar hidden. Only accounts with nothing else to do in the back office are kept on the committee page. No migration. |
